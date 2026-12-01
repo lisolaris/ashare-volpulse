@@ -64,6 +64,18 @@ export function resetAudioContextForTest(): void {
   sharedAudioContext = null;
 }
 
+/**
+ * 预热/解锁共享 AudioContext（Web 版 autoplay 政策适配）：
+ * 挂载时预创建，并在首次用户交互后由 audioUnlock 再次调用以 resume；
+ * Electron 版由启动开关 no-user-gesture-required 豁免，无需此调用。
+ */
+export async function primeAudioContext(): Promise<boolean> {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  if (ctx.state !== 'suspended') return true;
+  return resumeWithTimeout(ctx);
+}
+
 /** 播放区分急放 / 急缩的短提示音；静音态不发声 */
 export async function playAlertSound(direction: AlertDirection, muted: boolean): Promise<boolean> {
   if (muted) return false;
