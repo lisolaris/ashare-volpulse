@@ -187,6 +187,16 @@ async function main(): Promise<void> {
     server.listen(cli.port, '127.0.0.1');
   });
 
+  // 启动轮询调度器或全天回放引擎（对齐 Electron 版 whenReady 后的启动顺序）
+  try {
+    await boundCtx.start();
+  } catch (err: unknown) {
+    console.error(
+      '[server] Scheduler/replay start failed:',
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
   console.log(
     `[server] A股能量看板 Web 服务已启动：http://127.0.0.1:${cli.port}/?view=hud` +
       `（详情页 /?view=detail；数据目录 ${dataDir}）`

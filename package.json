@@ -1,23 +1,20 @@
 {
   "name": "ashare-volpulse",
   "version": "0.1.0",
-  "description": "Windows / macOS 桌面端 A 股盘中实时能量看板（紧凑悬浮窗 HUD + 可展开详情浮层 + 系统托盘）",
+  "description": "本地 HTTP 服务 + 浏览器访问的 A 股盘中实时能量看板（紧凑 HUD + 可展开详情 + 回放）",
   "license": "MIT",
   "private": true,
-  "main": "./out/main/index.js",
   "scripts": {
     "dev": "vite",
     "dev:server": "node scripts/dev-server.mjs",
     "build": "vite build",
     "build:server": "vite build -c vite.server.config.ts",
+    "start": "node out/server/index.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:replay": "node scripts/verify-replay.mjs",
-    "bot:issues": "node scripts/github-issue-bot.mjs",
-    "package": "node scripts/package-app.mjs --win",
-    "package:win": "node scripts/package-app.mjs --win",
-    "package:mac": "node scripts/package-app.mjs --mac"
+    "bot:issues": "node scripts/github-issue-bot.mjs"
   },
   "engines": {
     "node": ">=22.5"
@@ -32,9 +29,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "electron": "^45.4.1",
-    "electron-builder": "^26.18.0",
-    "electron-vite": "^6.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"

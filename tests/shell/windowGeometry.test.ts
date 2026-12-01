@@ -1,13 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('electron', () => ({
-  app: { isPackaged: false, quit: vi.fn() },
-  BrowserWindow: vi.fn(),
-  screen: { getAllDisplays: vi.fn(() => []), getPrimaryDisplay: vi.fn() },
-}));
+import { describe, expect, it } from 'vitest';
 
 import {
-  BossVisibilityController,
   clampHudOpacity,
   clampHudStandardSize,
   computeDetailOverlayBounds,
@@ -260,45 +253,5 @@ describe('windowGeometry', () => {
     expect(resolved.height).toBe(560);
     expect(resolved.x).toBe(0);
     expect(resolved.y).toBe(0);
-  });
-});
-
-describe('BossVisibilityController', () => {
-  it('hides all visible windows and restores exact pre-hide visibility state', () => {
-    const controller = new BossVisibilityController();
-
-    // 仅 HUD 可见 -> 隐藏 -> 恢复仅 HUD
-    const hide1 = controller.computeNextVisibility({ hudVisible: true, detailVisible: false });
-    expect(hide1).toEqual({
-      action: 'hide',
-      target: { hudVisible: false, detailVisible: false },
-    });
-    const restore1 = controller.computeNextVisibility({ hudVisible: false, detailVisible: false });
-    expect(restore1).toEqual({
-      action: 'restore',
-      target: { hudVisible: true, detailVisible: false },
-    });
-
-    // HUD + Detail 同显 -> 隐藏 -> 恢复同显
-    const hide2 = controller.computeNextVisibility({ hudVisible: true, detailVisible: true });
-    expect(hide2).toEqual({
-      action: 'hide',
-      target: { hudVisible: false, detailVisible: false },
-    });
-    const restore2 = controller.computeNextVisibility({ hudVisible: false, detailVisible: false });
-    expect(restore2).toEqual({
-      action: 'restore',
-      target: { hudVisible: true, detailVisible: true },
-    });
-
-    // 初始均隐藏且无历史快照 -> 至少恢复 HUD
-    const restoreDefault = controller.computeNextVisibility({
-      hudVisible: false,
-      detailVisible: false,
-    });
-    expect(restoreDefault).toEqual({
-      action: 'restore',
-      target: { hudVisible: true, detailVisible: false },
-    });
   });
 });

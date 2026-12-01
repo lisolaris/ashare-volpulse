@@ -25,7 +25,6 @@
     "src/core/**/*",
     "src/shared/**/*",
     "src/renderer/src/**/*",
-    "src/preload/index.ts",
     "tests/renderer/**/*"
   ]
 }

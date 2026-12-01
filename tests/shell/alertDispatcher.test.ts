@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('electron', () => ({
-  Notification: {
-    isSupported: () => true,
-  },
-}));
-
 import {
   AlertDispatcher,
   isSimulatedAlertMessage,

@@ -22,14 +22,12 @@
     }
   },
   "include": [
-    "electron.vite.config.ts",
     "vitest.config.mts",
     "vite.server.config.ts",
     "src/shared/**/*",
     "src/core/**/*",
     "src/main/**/*",
     "src/server/**/*",
-    "src/preload/**/*",
     "tests/**/*"
   ],
   "exclude": [
