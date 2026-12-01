@@ -1,4 +1,3 @@
-import { Notification } from 'electron';
 import { getShanghaiParts, timestampToMinuteIndex } from '../../core/tradingClock';
 import {
   MARKET_TOTAL_SYMBOL,
@@ -24,8 +23,9 @@ export interface AlertDispatcherOptions {
   database: Pick<AppDatabase, 'insertAlertEvent'>;
   isMuted: () => boolean;
   broadcastAlert: (payload: AlertDispatchPayload) => void;
-  onNotificationClick?: (symbol: string) => void;
-  sendNativeNotification?: (req: NativeNotificationRequest) => void;
+  /** 平台原生通知通道（Electron Notification / 服务端日志等），由装配方显式注入；
+   *  通知点击行为亦由该实现自行封装 */
+  sendNativeNotification: (req: NativeNotificationRequest) => void;
   allowSimulation: boolean;
   nowFn?: () => number;
 }
@@ -70,7 +70,6 @@ export class AlertDispatcher {
   private readonly database: Pick<AppDatabase, 'insertAlertEvent'>;
   private readonly isMuted: () => boolean;
   private readonly broadcastAlert: (payload: AlertDispatchPayload) => void;
-  private readonly onNotificationClick?: (symbol: string) => void;
   private readonly sendNativeNotification: (req: NativeNotificationRequest) => void;
   private readonly allowSimulation: boolean;
   private readonly nowFn: () => number;
@@ -79,11 +78,9 @@ export class AlertDispatcher {
     this.database = options.database;
     this.isMuted = options.isMuted;
     this.broadcastAlert = options.broadcastAlert;
-    this.onNotificationClick = options.onNotificationClick;
     this.allowSimulation = options.allowSimulation;
     this.nowFn = options.nowFn ?? Date.now;
-    this.sendNativeNotification =
-      options.sendNativeNotification ?? ((req) => this.sendElectronNotification(req));
+    this.sendNativeNotification = options.sendNativeNotification;
   }
 
   dispatch(event: AlertEventInput, options?: { isSimulated?: boolean }): AlertDispatchPayload {
@@ -187,21 +184,5 @@ export class AlertDispatcher {
     } catch {
       // 忽略通知通道异常
     }
-  }
-
-  private sendElectronNotification(req: NativeNotificationRequest): void {
-    if (!Notification.isSupported()) return;
-    const n = new Notification({
-      title: req.title,
-      body: req.body,
-      silent: req.silent,
-    });
-    if (req.symbol && this.onNotificationClick) {
-      const symbol = req.symbol;
-      n.on('click', () => {
-        this.onNotificationClick?.(symbol);
-      });
-    }
-    n.show();
   }
 }

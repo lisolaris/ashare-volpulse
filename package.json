@@ -7,7 +7,9 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:server": "node scripts/dev-server.mjs",
     "build": "electron-vite build",
+    "build:server": "vite build -c vite.server.config.ts",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
@@ -17,6 +19,9 @@
     "package": "node scripts/package-app.mjs --win",
     "package:win": "node scripts/package-app.mjs --win",
     "package:mac": "node scripts/package-app.mjs --mac"
+  },
+  "engines": {
+    "node": ">=22.5"
   },
   "dependencies": {
     "echarts": "^6.1.0",

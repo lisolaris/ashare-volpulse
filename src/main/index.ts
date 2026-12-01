@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, ipcMain, safeStorage } from 'electron';
+import { app, ipcMain, Notification, safeStorage } from 'electron';
 import { getShanghaiParts } from '../core/tradingClock';
 import {
   APP_USER_MODEL_ID,
@@ -257,6 +257,28 @@ function updateHudMode(mode: HudMode): DesktopShellState {
 function requestQuit(): void {
   windowManager?.prepareForQuit();
   app.quit();
+}
+
+/** Electron 原生系统通知通道（经 sendNativeNotification 注入 AlertDispatcher） */
+function sendElectronNotification(req: {
+  title: string;
+  body: string;
+  silent: boolean;
+  symbol?: string;
+}): void {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({
+    title: req.title,
+    body: req.body,
+    silent: req.silent,
+  });
+  if (req.symbol) {
+    const symbol = req.symbol;
+    n.on('click', () => {
+      windowManager?.openDetail({ symbol, tab: 'alerts' });
+    });
+  }
+  n.show();
 }
 
 function registerIpcHandlers(): void {
@@ -718,9 +740,7 @@ async function initServices(): Promise<void> {
     broadcastAlert: (payload) => {
       windowManager?.broadcast(IPC_CHANNELS.ALERT_TRIGGERED, payload);
     },
-    onNotificationClick: (symbol) => {
-      windowManager?.openDetail({ symbol, tab: 'alerts' });
-    },
+    sendNativeNotification: sendElectronNotification,
     allowSimulation: isDevMode,
   });
 
