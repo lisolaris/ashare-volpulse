@@ -2,6 +2,8 @@
 
 本文档是 `ashare-volpulse` 项目的权威实施计划，汇总已确认的需求口径、数学定义、系统架构与分阶段落地任务。后续开发请严格按阶段推进，并满足每阶段的 **Completion Criteria**。
 
+> **分支形态注记（web 分支）**：本计划第 1 节与 Phase 4/6 描述的产品形态为 Electron 桌面版（main 分支）。`web` 分支已将形态改造为「本地 HTTP 服务 + 浏览器访问」：Electron 外壳（悬浮窗/托盘/老板键/开机自启/safeStorage）移除，业务层（`src/core`、`src/main/providers|scheduler|storage|replay`）与全部领域规范（第 2 节数学定义、数据源策略、口径标注）**原样保留**，传输层改为 `POST /api/rpc/<channel>` + SSE（见 `src/main/appContext.ts`、`src/main/rpcHandlers.ts`、`src/server/*`），告警通知由浏览器 Notification + Web Audio 承接。架构细节见 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md)。
+
 ---
 
 ## 1. 已确认需求与产品边界

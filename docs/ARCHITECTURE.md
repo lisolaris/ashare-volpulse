@@ -1,6 +1,6 @@
-# 技术架构与开发指南（ashare-volpulse）
+# 技术架构与开发指南（ashare-volpulse · web 分支）
 
-本文档面向开发者与进阶用户，说明 `ashare-volpulse` 的技术栈、架构分工、金融计算口径、数据源与降级策略、安全凭据机制、本地开发测试以及双端打包发布流程。
+本文档面向开发者与进阶用户，说明 `ashare-volpulse` **web 分支（本地 HTTP 服务 + 浏览器形态）**的技术栈、架构分工、金融计算口径、数据源与降级策略、安全凭据机制以及本地开发测试流程。Electron 桌面形态见 `main` 分支。
 
 ---
 
@@ -8,31 +8,33 @@
 
 | 层级 | 选型与核心约束 |
 | --- | --- |
-| **桌面外壳** | Electron 45（纯桌面双态窗口 + 系统托盘，无独立浏览器 Web 页面） |
+| **运行形态** | Node.js（≥22.5）本地 HTTP 服务（默认仅监听 `127.0.0.1:8642`），浏览器访问 `/?view=hud` 与 `/?view=detail` 双页面 |
 | **语言与界面** | TypeScript + React 19 + ECharts 6（按需引入 + 单实例复用增量 `setOption`） |
-| **本地持久化** | Electron 内置 `node:sqlite`（滚动保留近 30 个交易日，**零 MSVC / `node-gyp` C++ 编译依赖**） |
-| **进程隔离** | `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`；渲染进程通过 `src/preload/index.ts` 类型安全 `contextBridge` IPC 通信 |
-| **凭据加密** | Electron 45 异步 `safeStorage` API（`isAsyncEncryptionAvailable` / `encryptStringAsync` / `decryptStringAsync`）→ Windows DPAPI / macOS Keychain |
+| **本地持久化** | Node 内置 `node:sqlite`（滚动保留近 30 个交易日，**零 MSVC / `node-gyp` C++ 编译依赖**） |
+| **传输层** | `node:http` 原生实现，**零新增运行时依赖**：命令走 `POST /api/rpc/<channel>`（参数数组 JSON，强制 `Content-Type: application/json` 防跨源写入），推送走 SSE `/api/events?view=hud|detail`（15s 心跳、自动重连、重连后全量重同步） |
+| **凭据** | 环境变量 `HITHINK_FINANCE_API_KEY` → 用户级凭据文件（Linux/WSL2 `${XDG_CONFIG_HOME:-~/.config}/hithink-finance/credentials.env`，设置页保存即写入，权限 0600、原子替换） |
 
----
+## 2. 服务分工与核心模块
 
-## 2. 进程分工与核心模块
-
-- **纯领域引擎（`src/core/`，零 Electron / DOM / 网络依赖）**：
+- **纯领域引擎（`src/core/`，零服务端 / DOM / 网络依赖）**：
   - `tradingClock.ts`：A 股交易阶段识别、`11:30–13:00` 午休折叠、`minuteIndex` (`0..239`) 映射与时间标注。
   - `marketAggregator.ts`：沪深两市总成交额聚合、双边时间对齐与单边缺失显式降级。
   - `energyEngine.ts`：昨日同期线性插值、多日分时占比 + 剩余时段贝叶斯收缩全天预测、滚动边际量比与 OLS 趋势斜率。
   - `alertEngine.ts`：`09:30–09:34` 冷启动保护、全局与单股覆写阈值判定、按 `(symbol, direction)` 冷却去重。
-- **主进程（`src/main/`）**：
+- **服务端业务层（`src/main/`，零 Electron 依赖）**：
+  - `appContext.ts`：**业务装配核心**（数据库 → 凭据 → 设置 → 自选 → 告警派发 → 轮询调度器或全天回放引擎 → 交互式回放控制器），推送经 `EventPorts` 抽象输出。
+  - `rpcHandlers.ts`：45 个业务 handler 注册表（与共享 `PreloadApi` 契约一一对应），shell 类通道落地 Web 语义。
   - **行情调度（`scheduler/`）**：盘中高频批量快照与分时补齐、自适应指数退避、主备切源恢复探测、盘后收盘集合竞价（`15:00:15` 与 `15:02:00`）终态校准，以及新落盘通知。
-  - **独立复盘回放（`replay/`）**：`DayReplayEngine` 负责逐帧推演并支持命令行 `--replay`；`InteractiveReplayController` 一次性预计算 `09:25 → 15:00` 全天 241 帧快照，支持毫秒级确定性 `Seek`、倍速播放、临时参数试调与一键应用至实盘；与实盘轮询、HUD、实盘 `alert_events` 及系统通知完全隔离。
-  - **桌面窗口与托盘（`windows/`、`tray/`、`alerts/`）**：双态悬浮窗管理（标准模式支持 `340×360`–`720×960` 自由缩放与防抖坐标持久化；极简模式锁定 `320×212`）、系统托盘生命周期加固（`TaskbarCreated` 自动恢复与无托盘兜底）、全局老板键及多通道告警派发。
-- **渲染进程（`src/renderer/`）**：
-  - `hud/`：暗色半透明紧凑 HUD（标准模式 / 极简模式），遵循 A 股红涨绿跌视觉规范。
-  - `detail/`：详情浮层窗口，包含「分时能量」双图、`ReplayConsolePanel` 独立「复盘回放」控制台、「自选股」管理、「异动事件流」（已读/未读管理）与「设置」页。
-  - `audio/`：基于 Web Audio 的急放/急缩区分短提示音（支持实盘静音与回放独立静音开关）。
-
----
+  - **独立复盘回放（`replay/`）**：`DayReplayEngine` 负责逐帧推演并支持命令行 `--replay`；`InteractiveReplayController` 一次性预计算 `09:25 → 15:00` 全天 241 帧快照，支持毫秒级确定性 `Seek`、倍速播放、临时参数试调与一键应用至实盘；与实盘轮询、实盘 `alert_events` 完全隔离。detail 视图全部关闭时自动暂停交互回放。
+  - **告警派发（`alerts/`）**：落库 `alert_events` → SSE `alert:triggered` 广播；服务端原生通知通道为日志留痕，系统通知由浏览器端承接。
+- **服务端传输层（`src/server/`）**：
+  - `httpServer.ts`（路由）/ `rpcRegistry.ts`（RPC 分发与错误包装）/ `sseHub.ts`（SSE 连接管理与双作用域广播：broadcast 全量、`sendToView('detail')` 仅详情页）/ `staticFiles.ts`（生产态静态托管，含路径穿越防御与 SPA fallback）/ `index.ts`（入口：CLI/env 解析、数据目录、优雅停机、端口占用检测）。
+- **浏览器端（`src/renderer/`）**：
+  - `api/httpApi.ts`：`PreloadApi` 契约的浏览器实现（fetch + 单例 EventSource，多标签页状态收敛）。
+  - `hud/`：紧凑 HUD 页（标准 / 极简模式），遵循 A 股红涨绿跌视觉规范。
+  - `detail/`：详情页，包含「分时能量」双图、`ReplayConsolePanel` 独立「复盘回放」控制台、「自选股」管理、「异动事件流」（已读/未读管理）与「设置」页。
+  - `audio/`：Web Audio 急放/急缩区分短提示音 + autoplay 政策解锁（`audioUnlock.ts`）。
+  - `notifications/`：浏览器 Notification 告警（Web Locks 多标签选主去重、用户点击授权）。
 
 ## 3. 大盘口径与核心算法
 
@@ -85,60 +87,71 @@
 
 ### 4.3 不配置同花顺 API Key 时的运行说明
 
-- **同花顺 API Key 为完全可选配置**：不配置 Key 时仍可正常完成盘中 3 秒实时快照（腾讯 + 新浪热备）、近 5 日 1 分钟分时补齐（腾讯 + 东财热备）、两市总成交额聚合、放缩量/斜率/预测计算、桌面告警、独立复盘回放与自选股管理。
+- **同花顺 API Key 为完全可选配置**：不配置 Key 时仍可正常完成盘中 3 秒实时快照（腾讯 + 新浪热备）、近 5 日 1 分钟分时补齐（腾讯 + 东财热备）、两市总成交额聚合、放缩量/斜率/预测计算、告警、独立复盘回放与自选股管理。
 - **差异仅在于两项**：交易日历自动改走公开分时与开盘窗快照探测推断（状态栏提示 `inferred_degraded`）；极端情况下若腾讯与新浪快照同时不可用，无第三层同花顺 15s 紧急兜底。
 
 ### 4.4 同花顺 Fuyao API 接入与安全卫生
 
 - **官方仓库与后台**：[HiThink-Tech/Financial-API](https://github.com/HiThink-Tech/Financial-API) · [同花顺 Fuyao 管理后台](https://fuyao.aicubes.cn/admin)
 - **API Key 读取优先级**（严禁写入代码、Git、URL 查询参数或日志）：
-  1. 软件内设置页异步 `safeStorage` 加密存储（保存后立即清空输入框，永不回显明文；保存后即时重载权威交易日历）；
-  2. 环境变量 `HITHINK_FINANCE_API_KEY`；
-  3. 用户级 `credentials.env`：Windows `%APPDATA%\hithink-finance\credentials.env`、macOS `~/Library/Application Support/hithink-finance/credentials.env`。
-- **本地留存**：使用 Electron 内置 `node:sqlite` 滚动保留近 **30 个交易日** 数据，存放在系统 `%APPDATA%` / `Application Support` 目录。
+  1. 环境变量 `HITHINK_FINANCE_API_KEY`；
+  2. 用户级 `credentials.env`：Linux/WSL2 `${XDG_CONFIG_HOME:-~/.config}/hithink-finance/credentials.env`、Windows `%APPDATA%\hithink-finance\credentials.env`、macOS `~/Library/Application Support/hithink-finance/credentials.env`；设置页保存即写入该文件（0600、原子替换、保留文件中其他内容，保存后即时重载权威交易日历）。
+- **本地留存**：使用 Node 内置 `node:sqlite` 滚动保留近 **30 个交易日** 数据，存放在数据目录（默认 `${XDG_DATA_HOME:-~/.local/share}/ashare-volpulse`，可用 `ASHARE_VOLUMPULSE_DATA_DIR` 覆盖）。
 
 ---
 
 ## 5. 目录结构
 
 ```text
-ashare-volpulse/
+ashare-volpulse/                 # web 分支（纯 Web 形态）
 ├── docs/
 │   ├── ARCHITECTURE.md           # 本文档（技术栈、算法口径、数据源与开发指南）
-│   ├── PLAN.md                   # 权威实施计划、领域规范与数学公式
+│   ├── PLAN.md                   # 权威实施计划、领域规范与数学公式（桌面版原计划）
 │   ├── DATA_SOURCES.md           # 数据源实测调研、口径核验与限流预算
-│   ├── images/                   # 功能界面截图
+│   ├── images/                   # 功能界面截图（桌面版形态）
 │   └── specs/                    # 分阶段 Spec 与独立 Feature Spec
 ├── scripts/
 │   ├── spike-data-sources.mjs    # 数据源可用性与限流探针脚本
 │   ├── verify-replay.mjs         # 本地真实录制交易日离线回放校验脚本
-│   ├── package-app.mjs           # Windows / macOS 双端打包脚本
+│   ├── dev-server.mjs            # 开发态服务端启动器（vite ssrLoadModule 直跑 TS）
 │   └── extract-changelog.mjs     # 从 CHANGELOG.md 提取 Release 说明脚本
 ├── src/
-│   ├── shared/                   # 共享类型、IPC 契约、常量、图表数据构建、序列守卫
+│   ├── shared/                   # 共享类型、PreloadApi 契约（ipc.ts）、常量、图表数据构建、序列守卫
 │   ├── core/                     # 纯 TypeScript 领域引擎（时钟、聚合、量能预测、告警）
-│   ├── main/                     # Electron 主进程
+│   ├── main/                     # 服务端业务层（零 Electron）
+│   │   ├── appContext.ts         # 业务装配核心（数据库/凭据/设置/调度器/回放/告警 + EventPorts）
+│   │   ├── rpcHandlers.ts        # 45 个业务 handler 注册表（Web 语义 shell 通道）
 │   │   ├── providers/            # 腾讯 / 新浪 / 东财 / 同花顺适配器
 │   │   ├── scheduler/            # 自适应分层轮询与容错调度器
-│   │   ├── replay/               # 全天回放引擎（--replay）与独立回放控制器（InteractiveReplayController）
-│   │   ├── storage/              # node:sqlite 持久层、配置/自选股服务、异步 safeStorage 密钥库
-│   │   ├── windows/              # HUD / 详情浮层几何定位与双态窗口管理
-│   │   ├── tray/                 # 动态系统托盘（含容错重试）与全局老板键管理
-│   │   └── alerts/               # 多通道告警派发器（落库 + 系统通知 + IPC）
-│   ├── preload/                  # contextBridge 类型安全桥接
-│   └── renderer/                 # React + ECharts 渲染进程（HUD、详情双图、回放控制台、提示音）
+│   │   ├── replay/               # 全天回放引擎（--replay）与独立回放控制器
+│   │   ├── storage/              # node:sqlite 持久层、配置/自选股服务、凭据文件读写
+│   │   └── alerts/               # 告警派发器（落库 + SSE 广播 + 平台通知注入点）
+│   ├── server/                   # HTTP 传输层（node:http 原生，零新增依赖）
+│   │   ├── index.ts              # 入口：CLI/env 解析、优雅停机、端口占用检测
+│   │   ├── httpServer.ts         # 路由分发（RPC / SSE / 静态）
+│   │   ├── rpcRegistry.ts        # RPC 分发器（JSON 强制、错误包装）
+│   │   ├── sseHub.ts             # SSE 集线器（broadcast / detail 定向 / 心跳）
+│   │   └── staticFiles.ts        # 静态托管（路径穿越防御、SPA fallback）
+│   └── renderer/                 # React + ECharts 浏览器端
+│       └── src/
+│           ├── api/httpApi.ts    # PreloadApi 契约的 fetch + SSE 实现
+│           ├── hud/              # 紧凑 HUD 页（标准 / 极简）
+│           ├── detail/           # 详情页（双图、回放控制台、自选、事件流、设置）
+│           ├── audio/            # Web Audio 提示音 + autoplay 解锁
+│           └── notifications/    # 浏览器通知（Web Locks 选主去重）
 ├── tests/                        # Vitest 单元测试（core / providers / scheduler / storage / shell / replay / renderer / scripts）
-├── electron-builder.yml          # Windows / macOS 打包配置
+├── vite.config.ts                # 渲染端构建（out/renderer）+ dev 代理 /api
+├── vite.server.config.ts         # 服务端 SSR bundle 构建（out/server/index.cjs）
 └── package.json
 ```
 
 ---
 
-## 6. 本地开发、测试与打包发布
+## 6. 本地开发、测试与运行
 
 ### 6.1 环境要求
-- Windows 10 / 11（x64）或 macOS 12+（Apple Silicon `arm64` / Intel `x64`）
-- Node.js 22+（推荐 Node 24/26，无需安装 Visual Studio / MSVC）
+- Linux / WSL2 / macOS / Windows 均可（服务端无 GUI 依赖）
+- Node.js **≥ 22.5**（内置 `node:sqlite`；无需安装 Visual Studio / MSVC）
 
 ### 6.2 常用命令
 
@@ -146,51 +159,52 @@ ashare-volpulse/
 # 安装依赖（零本地 C++ 编译）
 npm install
 
-# 启动本地开发模式（含 HMR）
+# 开发模式（双终端）：服务端直跑 TS + 前端 HMR（/api 自动代理 8642）
+npm run dev:server
 npm run dev
 
-# TypeScript 严格类型检查（主进程 + 渲染进程）
+# TypeScript 严格类型检查（服务端 + 浏览器端）
 npm run typecheck
 
 # 运行全套 Vitest 单元测试
 npm run test
 
-# 构建 Electron 生产产物（out/）
-npm run build
+# 生产构建：前端产物 out/renderer + 服务端 bundle out/server/index.cjs
+npm run build && npm run build:server
 
-# 打包 Windows 便携解压版 .zip（自动同步最新 git tag 版本，输出至 release/）
-npm run package:win
+# 启动生产服务（默认 127.0.0.1:8642）
+npm start
 
-# 打包 macOS Apple Silicon + Intel 安装包 .dmg（需在 macOS 下执行）
-npm run package:mac
+# 全天回放模式启动（自动选最近已录制交易日）
+npm start -- --replay [YYYY-MM-DD] --replay-step-ms=100
 ```
 
-### 6.3 开发态命令行全天回放验证
-
-除了桌面端详情浮层内置的「复盘回放」控制台，开发与测试阶段也可通过命令行离线或启动全窗口回放校验：
+### 6.3 命令行全天回放验证
 
 ```bash
-# 方式 1：只读离线全天回放校验脚本（默认读取 %APPDATA%\ashare-volpulse\ashare-volpulse.sqlite）
+# 方式 1：只读离线全天回放校验脚本（默认读取数据目录内 ashare-volpulse.sqlite）
 npm run verify:replay
 node scripts/verify-replay.mjs --db <sqlite路径> --date 2026-11-24
 
-# 方式 2：以命令行 --replay 模式启动 Electron 全窗口加速回放指定交易日
-npm run build
-npx electron . --replay 2026-11-24 --replay-step-ms=100
-```
-
-### 6.4 双平台自动发布（GitHub Release）
-
-项目已配置 [.github/workflows/release.yml](../.github/workflows/release.yml)，更新 [CHANGELOG.md](../CHANGELOG.md) 后推送 `v*` 格式标签，即可并行构建 Windows（x64 免安装 `.zip`）与 macOS（`arm64` / `x64` `.dmg`），自动提取对应版本更新日志并附带 `SHA256SUMS.txt` 发布至 GitHub Release：
-
-```bash
-git tag v0.1.7
-git push origin v0.1.7
+# 方式 2：服务端以 --replay 模式启动，浏览器打开 /?view=detail 即可操控回放控制台
+npm start -- --replay 2026-11-24 --replay-step-ms=100
 ```
 
 ---
 
-## 7. 相关权威文档
+## 7. 与 Electron 桌面版（main 分支）的差异
+
+| 能力 | 桌面版（main） | Web 版（web 分支） |
+| --- | --- | --- |
+| 窗口形态 | 无边框透明悬浮窗（置顶、拖拽记忆位置、系统级透明度） | 浏览器标签页（`/?view=hud` / `/?view=detail`），页面级透明度调节 |
+| 系统托盘 / 老板键 / 开机自启 | 支持 | 移除 |
+| 系统通知 | Electron Notification（Windows Toast / macOS 通知中心） | 浏览器 Notification API（用户点击授权，Web Locks 多标签选主去重） |
+| 凭据加密 | safeStorage（DPAPI / Keychain） | 环境变量 / 用户级 `credentials.env`（0600） |
+| 多实例 | `requestSingleInstanceLock` 单实例 | 端口占用检测（第二实例提示后退出） |
+
+---
+
+## 8. 相关权威文档
 
 - 权威实施计划与数学定义：[docs/PLAN.md](PLAN.md)
 - 数据源实测调研与限流报告：[docs/DATA_SOURCES.md](DATA_SOURCES.md)

@@ -2,6 +2,21 @@
 
 本文件记录 `ashare-volpulse` 的主要变更历史。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased] — web 分支：纯 Web 形态改造
+
+### Added（web 分支）
+- 项目形态改造：剥离 Electron 桌面外壳，改为「本地 HTTP 服务 + 浏览器访问」形态（本分支；Electron 桌面形态保留在 `main` 分支）：
+  - 新增服务端业务装配核心 `src/main/appContext.ts`（数据目录参数化、`EventPorts` 推送抽象）与 45 个平台无关业务 handler 注册表 `src/main/rpcHandlers.ts`；行情调度、分时补齐、聚合口径、全天预测、告警与复盘回放等业务逻辑零改动复用。
+  - 新增 HTTP 传输层 `src/server/*`（`node:http` 原生，零新增运行时依赖）：`POST /api/rpc/<channel>` 通用 RPC（强制 JSON Content-Type 防跨源写入）、SSE `/api/events?view=hud|detail` 双作用域推送（`replay:state-updated` 仅推详情视图、15s 心跳）、静态托管（路径穿越防御 + SPA fallback）；默认仅监听 `127.0.0.1:8642`，端口占用提示退出，SIGINT/SIGTERM 优雅停机。
+  - 渲染端新增 `PreloadApi` 契约的浏览器实现（fetch + 单例 EventSource，断线自动重连并全量重同步），HUD 与详情改为 `/?view=hud|detail` 双页面，多标签页状态自动同步。
+  - 告警通知改由浏览器 Notification API（用户点击授权、Web Locks 多标签选主去重）+ 既有 Web Audio 区分提示音承接，新增 autoplay 政策音频解锁。
+  - 同花顺 API Key 设置页保存改为写入用户级 `credentials.env`（0600、原子替换），读取链保留环境变量优先；数据目录默认 `${XDG_DATA_HOME:-~/.local/share}/ashare-volpulse`（`ASHARE_VOLUMPULSE_DATA_DIR` 可覆盖）。
+  - `--replay [YYYY-MM-DD]` 回放模式在服务端始终可用（参数非法快速失败），`--port` / `ASHARE_VOLUMPULSE_PORT` 可自定义端口；新增 `npm run dev:server`（vite ssrLoadModule 直跑 TS）与 `npm start`（生产 bundle）。
+
+### Removed / Changed（web 分支）
+- 移除 Electron 桌面专属能力：无边框透明悬浮窗与窗口置顶、系统托盘（含重建与兜底 UI）、全局老板键、开机自启、`safeStorage` 凭据加密、`electron-builder` 双端打包与 Release workflow；设置页对应控件同步精简。
+- 构建链从 `electron-vite` 三段式迁移为独立 `vite`（渲染端 `out/renderer` + 服务端 SSR bundle `out/server/index.cjs`）；运行时依赖仅 react/react-dom/echarts，devDependencies 不再包含 electron 系列。
+
 ## [0.1.7] - 2026-11-28
 
 ### Added
