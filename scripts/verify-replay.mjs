@@ -28,6 +28,22 @@ import { createServer } from 'vite';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 
+function resolveDefaultDataDir() {
+  if (process.env.ASHARE_VOLUMPULSE_DATA_DIR?.trim()) {
+    return process.env.ASHARE_VOLUMPULSE_DATA_DIR.trim();
+  }
+  if (process.platform === 'win32') {
+    const appData = process.env.APPDATA?.trim();
+    if (appData) return path.join(appData, 'ashare-volpulse');
+  }
+  if (process.platform === 'darwin') {
+    return path.join(process.env.HOME ?? '', 'Library', 'Application Support', 'ashare-volpulse');
+  }
+  const xdgData = process.env.XDG_DATA_HOME?.trim();
+  const base = xdgData || path.join(process.env.HOME ?? '', '.local', 'share');
+  return path.join(base, 'ashare-volpulse');
+}
+
 function parseCli(argv) {
   let dbPath = null;
   let tradeDate = null;
@@ -44,9 +60,10 @@ function parseCli(argv) {
     }
   }
   if (!dbPath) {
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    const primaryDbPath = path.join(appData, 'ashare-volpulse', 'ashare-volpulse.sqlite');
-    const legacyDbPath = path.join(appData, 'a-share-monitor', 'a-share-monitor.sqlite');
+    // 与 src/server/index.ts 的数据目录解析保持一致（WSL2/Linux 走 XDG，Windows 走 %APPDATA%）
+    const dataDir = resolveDefaultDataDir();
+    const primaryDbPath = path.join(dataDir, 'ashare-volpulse.sqlite');
+    const legacyDbPath = path.join(dataDir, 'a-share-monitor', 'a-share-monitor.sqlite');
     dbPath = fs.existsSync(primaryDbPath) || !fs.existsSync(legacyDbPath)
       ? primaryDbPath
       : legacyDbPath;
