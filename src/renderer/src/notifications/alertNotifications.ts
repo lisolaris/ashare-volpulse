@@ -63,6 +63,11 @@ export function setupAlertNotifications(): void {
     });
 }
 
+/** 当前标签页是否为告警 leader（负责桌面通知与提示音，多标签页仅一个） */
+export function isAlertLeaderTab(): boolean {
+  return isLeaderTab;
+}
+
 export function getDesktopNotificationPermission(): DesktopNotificationPermission {
   if (!notificationSupported()) return 'unsupported';
   return Notification.permission;

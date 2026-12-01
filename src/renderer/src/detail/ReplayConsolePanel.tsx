@@ -17,6 +17,7 @@ import type {
   SlopeWindowOption,
 } from '../../../shared/types';
 import { playAlertSound } from '../audio/alertSound';
+import { isAlertLeaderTab } from '../notifications/alertNotifications';
 import {
   formatClockTime,
   formatPrice,
@@ -1005,7 +1006,8 @@ export function ReplayConsolePanel({
         selectedSymbolRef.current,
         replayMutedRef.current
       );
-      if (soundDir) {
+      if (soundDir && isAlertLeaderTab()) {
+        // 仅 leader 标签页发声，避免多标签页同时回放时重复叠音
         void playAlertSound(soundDir, false);
       }
 

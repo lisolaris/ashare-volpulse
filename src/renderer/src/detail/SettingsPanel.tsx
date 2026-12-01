@@ -11,7 +11,6 @@ import {
 } from '../../../shared/constants';
 import type {
   AlertMatchModeType,
-  BossKeyStatus,
   DatabaseRetentionStats,
   DesktopShellState,
   MonitorConfig,
@@ -23,11 +22,6 @@ import type {
 export interface SettingsPanelProps {
   shell: DesktopShellState | null;
   monitorConfig: MonitorConfig | null;
-  bossKeyInput: string;
-  bossKeyFeedback: BossKeyStatus | null;
-  onBossKeyInputChange: (val: string) => void;
-  onSaveBossKey: () => Promise<void>;
-  onKeepCurrentBossKey: () => Promise<void>;
   onMonitorConfigUpdated: (next: MonitorConfig) => void;
 }
 
@@ -76,11 +70,6 @@ function formatSecretSource(source: SecretStatus['source']): string {
 export function SettingsPanel({
   shell,
   monitorConfig,
-  bossKeyInput,
-  bossKeyFeedback,
-  onBossKeyInputChange,
-  onSaveBossKey,
-  onKeepCurrentBossKey,
   onMonitorConfigUpdated,
 }: SettingsPanelProps) {
   const [draft, setDraft] = useState<MonitorConfig | null>(monitorConfig);
@@ -603,9 +592,8 @@ export function SettingsPanel({
             <div style={{ flex: 1 }}>
               <div>更新 / 保存 API Key</div>
               <div className="setting-desc">
-                {secretStatus?.encryptionAvailable === false
-                  ? '当前系统 safeStorage 不可用，请改用环境变量配置'
-                  : '保存后使用 Windows DPAPI 加密写入本地文件，界面不回显'}
+                保存后写入用户级凭据文件 credentials.env（文件权限 0600，界面不回显）；
+                也可改用环境变量 HITHINK_FINANCE_API_KEY 配置
               </div>
             </div>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -621,10 +609,10 @@ export function SettingsPanel({
               <button
                 type="button"
                 className="btn btn-accent"
-                disabled={keyBusy || secretStatus?.encryptionAvailable === false}
+                disabled={keyBusy}
                 onClick={() => void handleSaveApiKey()}
               >
-                加密保存
+                保存到凭据文件
               </button>
             </div>
           </div>
@@ -648,15 +636,15 @@ export function SettingsPanel({
         </div>
       </section>
 
-      {/* 3. 桌面外壳与老板键 */}
+      {/* 3. HUD 展示与提示音 */}
       <section className="panel-card">
         <h2 className="panel-title">
-          <span>桌面外壳、提示音与全局老板键</span>
+          <span>HUD 展示与提示音</span>
         </h2>
         <div className="settings-grid">
           <div className="setting-row">
             <div>
-              <div>悬浮窗展示模式</div>
+              <div>HUD 展示模式</div>
               <div className="setting-desc">
                 极简模式仅展示沪深总成交与前 3 条自选股，并隐藏大部分控制按钮
               </div>
@@ -681,7 +669,7 @@ export function SettingsPanel({
 
           <div className="setting-row">
             <div>
-              <div>HUD 窗口透明度（{opacityPct}%）</div>
+              <div>HUD 内容透明度（{opacityPct}%）</div>
               <div className="setting-desc">支持 30%–100%，重启后自动恢复</div>
             </div>
             <input
@@ -696,18 +684,10 @@ export function SettingsPanel({
 
           <div className="setting-row">
             <div>
-              <div>窗口行为与提示音</div>
-              <div className="setting-desc">静音仅关闭提示音，写库、通知与呼吸高亮照常</div>
+              <div>提示音</div>
+              <div className="setting-desc">静音仅关闭提示音与浏览器通知，写库、事件流与呼吸高亮照常</div>
             </div>
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
-              <label className="inline-check">
-                <input
-                  type="checkbox"
-                  checked={shell?.settings.alwaysOnTop ?? true}
-                  onChange={(e) => void window.api.setAlwaysOnTop(e.target.checked)}
-                />
-                <span>始终置顶</span>
-              </label>
               <label className="inline-check">
                 <input
                   type="checkbox"
@@ -716,84 +696,6 @@ export function SettingsPanel({
                 />
                 <span>静音提醒</span>
               </label>
-              <label className="inline-check">
-                <input
-                  type="checkbox"
-                  checked={shell?.settings.autoLaunch ?? false}
-                  onChange={(e) => void window.api.setAutoLaunch(e.target.checked)}
-                />
-                <span>开机自启</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <div>全局老板键（一键隐藏 / 恢复所有窗口）</div>
-              <div className="setting-desc">
-                当前生效：
-                {bossKeyFeedback?.registered
-                  ? `已生效 (${bossKeyFeedback.accelerator})`
-                  : '未注册'}
-              </div>
-              {bossKeyFeedback?.conflictMessage && (
-                <div className="setting-desc tone-warn" role="alert">
-                  ⚠ {bossKeyFeedback.conflictMessage}
-                </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <input
-                type="text"
-                className="text-input"
-                value={bossKeyInput}
-                onChange={(e) => onBossKeyInputChange(e.target.value)}
-                placeholder="例如 Alt+Shift+A"
-              />
-              <button type="button" className="btn" onClick={() => void onSaveBossKey()}>
-                应用改绑
-              </button>
-              {bossKeyFeedback?.registered && bossKeyFeedback.conflictMessage && (
-                <button
-                  type="button"
-                  className="btn"
-                  title="清除冲突提示并恢复当前生效快捷键"
-                  onClick={() => void onKeepCurrentBossKey()}
-                >
-                  保留当前键
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="setting-row">
-            <div>
-              <div>系统托盘与应用退出</div>
-              <div
-                className={`setting-desc ${shell?.trayStatus && !shell.trayStatus.available ? 'tone-warn' : ''}`}
-              >
-                {shell?.trayStatus.state === 'retrying'
-                  ? `正在尝试重新注册系统托盘图标（已尝试 ${shell.trayStatus.attempts} 次）…`
-                  : shell?.trayStatus && !shell.trayStatus.available
-                    ? shell.trayStatus.message ?? '未检测到系统托盘图标'
-                    : '系统托盘运行正常（若资源管理器重启后图标消失，可点击重建）'}
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void window.api.retryTray()}
-              >
-                重建托盘图标
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => void window.api.quitApp()}
-              >
-                退出应用
-              </button>
             </div>
           </div>
         </div>

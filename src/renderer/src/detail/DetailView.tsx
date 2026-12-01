@@ -3,13 +3,17 @@ import { ALL_INDEX_SYMBOLS, MARKET_TOTAL_SYMBOL } from '../../../shared/constant
 import type {
   AlertDirection,
   AlertEventRow,
-  BossKeyStatus,
   DesktopShellState,
   DetailTab,
   MarketDashboardState,
   MonitorConfig,
   WatchlistItemRow,
 } from '../../../shared/types';
+import { setupAudioUnlock } from '../audio/audioUnlock';
+import {
+  maybeShowAlertNotification,
+  setupAlertNotifications,
+} from '../notifications/alertNotifications';
 import {
   formatClockTime,
   formatPhaseLabel,
@@ -46,11 +50,8 @@ export function DetailView() {
   const [activeTab, setActiveTab] = useState<DetailTab>('chart');
   const [selectedSymbol, setSelectedSymbol] = useState<string>(MARKET_TOTAL_SYMBOL);
   const [replayLaunchRequest, setReplayLaunchRequest] = useState<ReplayLaunchRequest | null>(null);
-  const [bossKeyInput, setBossKeyInput] = useState<string>('Alt+Shift+A');
-  const [bossKeyFeedback, setBossKeyFeedback] = useState<BossKeyStatus | null>(null);
   const lastFocusSeqRef = useRef<number>(-1);
   const launchSeqRef = useRef<number>(0);
-  const lastSavedBossKeyRef = useRef<string | null>(null);
   const modalOpenRef = useRef<boolean>(false);
   const alertScopeRef = useRef<AlertHistoryScope>('today');
   const activeTradeDateRef = useRef<string | undefined>(undefined);
@@ -59,6 +60,12 @@ export function DetailView() {
   const activeTradeDate = market?.status.tradeDate ?? undefined;
   alertScopeRef.current = alertScope;
   activeTradeDateRef.current = activeTradeDate;
+
+  // Web 版挂载：音频解锁（autoplay 政策）+ 通知 leader 选主
+  useEffect(() => {
+    setupAudioUnlock();
+    setupAlertNotifications();
+  }, []);
 
   const loadAlerts = useCallback((scope?: AlertHistoryScope, tradeDate?: string) => {
     const resolvedScope = scope ?? alertScopeRef.current;
@@ -98,17 +105,11 @@ export function DetailView() {
   useEffect(() => {
     const applyShellState = (next: DesktopShellState, isInitial: boolean) => {
       setShell(next);
-      setBossKeyFeedback(next.bossKeyStatus);
 
       if (isInitial || next.detailFocusSeq !== lastFocusSeqRef.current) {
         lastFocusSeqRef.current = next.detailFocusSeq;
         setActiveTab(next.activeDetailTab);
         setSelectedSymbol(next.activeDetailSymbol);
-      }
-
-      if (isInitial || next.settings.bossKey !== lastSavedBossKeyRef.current) {
-        lastSavedBossKeyRef.current = next.settings.bossKey;
-        setBossKeyInput(next.settings.bossKey);
       }
     };
 
@@ -150,6 +151,8 @@ export function DetailView() {
         return;
       }
       setAlerts((prev) => [payload, ...prev.filter((item) => item.id !== payload.id)].slice(0, 150));
+      // 浏览器桌面通知（leader 标签页负责，静音/回放/未授权时内部自行跳过）
+      void maybeShowAlertNotification(payload);
     });
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -171,35 +174,6 @@ export function DetailView() {
       }
     };
   }, [loadWatchlist]);
-
-  const handleSaveBossKey = async () => {
-    try {
-      const status = await window.api.setBossKey(bossKeyInput);
-      setBossKeyFeedback(status);
-    } catch (err: unknown) {
-      setBossKeyFeedback({
-        accelerator: bossKeyFeedback?.accelerator ?? '',
-        registered: bossKeyFeedback?.registered ?? false,
-        conflictMessage: err instanceof Error ? err.message : String(err),
-      });
-    }
-  };
-
-  const handleKeepCurrentBossKey = async () => {
-    const active = bossKeyFeedback?.accelerator;
-    if (!active) return;
-    setBossKeyInput(active);
-    try {
-      const status = await window.api.setBossKey(active);
-      setBossKeyFeedback(status);
-    } catch (err: unknown) {
-      setBossKeyFeedback({
-        accelerator: bossKeyFeedback?.accelerator ?? active,
-        registered: bossKeyFeedback?.registered ?? false,
-        conflictMessage: err instanceof Error ? err.message : String(err),
-      });
-    }
-  };
 
   const handleSimulate = async (direction: AlertDirection) => {
     try {
@@ -611,11 +585,6 @@ export function DetailView() {
             <SettingsPanel
               shell={shell}
               monitorConfig={monitorConfig}
-              bossKeyInput={bossKeyInput}
-              bossKeyFeedback={bossKeyFeedback}
-              onBossKeyInputChange={setBossKeyInput}
-              onSaveBossKey={handleSaveBossKey}
-              onKeepCurrentBossKey={handleKeepCurrentBossKey}
               onMonitorConfigUpdated={(next) => setMonitorConfig(next)}
             />
           )}

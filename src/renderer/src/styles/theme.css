@@ -28,7 +28,8 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
-  background: transparent;
+  /* Web 版：浏览器无透明窗口宿主，页面必须有实底色（原 Electron 透明悬浮窗依赖） */
+  background: #0d1117;
   color: var(--text-primary);
   font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
   user-select: none;

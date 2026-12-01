@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HUD_MINIMAL_WATCHLIST_LIMIT, MARKET_TOTAL_SYMBOL } from '../../../shared/constants';
 import type {
   AlertDirection,
@@ -11,6 +11,15 @@ import type {
   SymbolEnergySnapshot,
 } from '../../../shared/types';
 import { playAlertSound } from '../audio/alertSound';
+import { setupAudioUnlock } from '../audio/audioUnlock';
+import {
+  getDesktopNotificationPermission,
+  isAlertLeaderTab,
+  maybeShowAlertNotification,
+  requestDesktopNotificationPermission,
+  setupAlertNotifications,
+  type DesktopNotificationPermission,
+} from '../notifications/alertNotifications';
 import {
   formatClockTime,
   formatPhaseLabel,
@@ -42,16 +51,12 @@ export interface HudContentProps {
   monitorConfig: MonitorConfig | null;
   activeAlert: AlertDispatchPayload | null;
   watchlistExpanded: boolean;
-  trayBannerDismissed?: boolean;
-  onDismissTrayBanner?: () => void;
-  onRetryTray?: () => void;
-  onQuitApp?: () => void;
+  /** 浏览器桌面通知授权提示（permission === 'default' 时由容器传入，仅标准模式展示） */
+  desktopNotificationHint?: ReactNode;
   onToggleWatchlistExpanded: () => void;
   onSetHudMode: (mode: HudMode) => void;
-  onSetAlwaysOnTop: (alwaysOnTop: boolean) => void;
   onSetMuted: (muted: boolean) => void;
   onOpenDetail: (options?: OpenDetailOptions) => void;
-  onHideHud: () => void;
   onSetHudOpacity: (opacity: number) => void;
   onRefreshMarketNow: () => void;
   onSimulate: (direction: AlertDirection) => void;
@@ -63,28 +68,16 @@ export function HudContent({
   monitorConfig,
   activeAlert,
   watchlistExpanded,
-  trayBannerDismissed = false,
-  onDismissTrayBanner,
-  onRetryTray,
-  onQuitApp,
+  desktopNotificationHint,
   onToggleWatchlistExpanded,
   onSetHudMode,
-  onSetAlwaysOnTop,
   onSetMuted,
   onOpenDetail,
-  onHideHud,
   onSetHudOpacity,
   onRefreshMarketNow,
   onSimulate,
 }: HudContentProps) {
   const isMinimal = shell?.settings.hudMode === 'minimal';
-  const trayStatus = shell?.trayStatus ?? null;
-  const showTrayFallbackBanner = Boolean(
-    trayStatus &&
-      !trayStatus.available &&
-      trayStatus.state !== 'retrying' &&
-      !trayBannerDismissed
-  );
   const total = market?.marketTotal ?? null;
   const status = market?.status ?? null;
   const replay = status?.replay?.active ? status.replay : null;
@@ -158,28 +151,6 @@ export function HudContent({
               </button>
             </div>
           </header>
-
-          {shell?.bossKeyStatus.conflictMessage && (
-            <div
-              className="hud-conflict-banner hud-conflict-banner-minimal no-drag"
-              role="alert"
-              onClick={() => onOpenDetail({ tab: 'settings' })}
-              title="点击前往设置改绑老板键"
-            >
-              ⚠ {shell.bossKeyStatus.conflictMessage}
-            </div>
-          )}
-
-          {showTrayFallbackBanner && (
-            <div
-              className="hud-conflict-banner hud-conflict-banner-minimal no-drag"
-              role="alert"
-              onClick={() => onOpenDetail({ tab: 'settings' })}
-              title="点击打开设置，可重建托盘或退出应用"
-            >
-              ⚠ 系统托盘未就绪 · 点击打开设置重试或退出
-            </div>
-          )}
 
           {/* 极简核心：沪深总成交 */}
           <div
@@ -314,14 +285,6 @@ export function HudContent({
             </button>
             <button
               type="button"
-              className={`icon-btn ${shell?.settings.alwaysOnTop ? 'active' : ''}`}
-              title={shell?.settings.alwaysOnTop ? '已置顶（点击取消置顶）' : '点击置顶'}
-              onClick={() => onSetAlwaysOnTop(!(shell?.settings.alwaysOnTop ?? true))}
-            >
-              顶
-            </button>
-            <button
-              type="button"
               className={`icon-btn ${shell?.settings.muted ? 'warn' : ''}`}
               title={shell?.settings.muted ? '已静音（点击取消静音）' : '点击静音'}
               onClick={() => onSetMuted(!(shell?.settings.muted ?? false))}
@@ -336,76 +299,11 @@ export function HudContent({
             >
               详
             </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title={
-                trayStatus?.state === 'failed'
-                  ? '系统托盘未就绪，请通过提示栏或设置退出应用'
-                  : '最小化至系统托盘'
-              }
-              disabled={trayStatus?.state === 'failed'}
-              onClick={onHideHud}
-            >
-              ×
-            </button>
           </div>
         </header>
 
-        {/* 老板键冲突提示 */}
-        {shell?.bossKeyStatus.conflictMessage && (
-          <div
-            className="hud-conflict-banner no-drag"
-            role="alert"
-            onClick={() => onOpenDetail({ tab: 'settings' })}
-            title="点击前往设置改绑老板键"
-          >
-            ⚠ {shell.bossKeyStatus.conflictMessage}
-          </div>
-        )}
-
-        {/* 托盘异常兜底提示与退出/重试入口 */}
-        {showTrayFallbackBanner && trayStatus && (
-          <div className="hud-tray-banner no-drag" role="alert">
-            <div className="hud-tray-banner-text">
-              ⚠ {trayStatus.message ?? '未检测到系统托盘图标'}
-            </div>
-            <div className="hud-tray-banner-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                title="重新尝试注册系统托盘图标"
-                onClick={() => onRetryTray?.()}
-              >
-                重试托盘
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                title="打开设置面板"
-                onClick={() => onOpenDetail({ tab: 'settings' })}
-              >
-                设置
-              </button>
-              <button
-                type="button"
-                className="icon-btn hud-tray-quit-btn"
-                title="直接退出应用程序"
-                onClick={() => onQuitApp?.()}
-              >
-                退出
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                title="暂时隐藏此提示（可随时在设置中重建托盘或退出）"
-                onClick={() => onDismissTrayBanner?.()}
-              >
-                忽略
-              </button>
-            </div>
-          </div>
-        )}
+        {/* 浏览器桌面通知授权提示（permission === 'default' 时展示，点击即授权） */}
+        {desktopNotificationHint}
 
         {/* 核心 Hero 区：沪深两市总成交额 + 同比 + 预测全天 + 趋势斜率脉冲 */}
         <div
@@ -599,7 +497,6 @@ export function HudContent({
           </div>
 
           <div className="hud-footer-row">
-            <span>老板键：{shell?.settings.bossKey ?? 'Alt+Shift+A'}</span>
             <div style={{ display: 'flex', gap: '4px' }}>
               <button
                 type="button"
@@ -651,14 +548,16 @@ export function HudView() {
   const [monitorConfig, setMonitorConfig] = useState<MonitorConfig | null>(null);
   const [activeAlert, setActiveAlert] = useState<AlertDispatchPayload | null>(null);
   const [watchlistExpanded, setWatchlistExpanded] = useState<boolean>(true);
-  const [trayBannerDismissed, setTrayBannerDismissed] = useState<boolean>(false);
+  const [notificationPermission, setNotificationPermission] =
+    useState<DesktopNotificationPermission>('unsupported');
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Web 版挂载：音频解锁（autoplay 政策）+ 通知选主 + 权限状态查询
   useEffect(() => {
-    if (shell?.trayStatus.available) {
-      setTrayBannerDismissed(false);
-    }
-  }, [shell?.trayStatus.available]);
+    setupAudioUnlock();
+    setupAlertNotifications();
+    setNotificationPermission(getDesktopNotificationPermission());
+  }, []);
 
   useEffect(() => {
     void window.api.getShellState().then(setShell).catch(() => {});
@@ -689,8 +588,12 @@ export function HudView() {
         pulseTimerRef.current = null;
       }, PULSE_DURATION_MS);
 
-      // 仅由常驻 HUD 窗口统一发声，避免与详情浮层重复叠音；静音时不发声
-      void playAlertSound(payload.direction, payload.muted);
+      // 浏览器桌面通知（leader 标签页负责，静音/回放/未授权时内部自行跳过）
+      void maybeShowAlertNotification(payload);
+      // 仅 leader 标签页统一发声，避免多标签页重复叠音；静音时不发声
+      if (isAlertLeaderTab()) {
+        void playAlertSound(payload.direction, payload.muted);
+      }
     });
 
     return () => {
@@ -704,6 +607,20 @@ export function HudView() {
     };
   }, []);
 
+  const desktopNotificationHint =
+    notificationPermission === 'default' ? (
+      <button
+        type="button"
+        className="hud-conflict-banner no-drag"
+        onClick={() => {
+          void requestDesktopNotificationPermission().then(setNotificationPermission);
+        }}
+        title="授权后异动告警将同时弹出系统通知（可随时在浏览器站点设置中关闭）"
+      >
+        🔔 开启浏览器异动通知（点击授权）
+      </button>
+    ) : null;
+
   return (
     <HudContent
       market={market}
@@ -711,19 +628,11 @@ export function HudView() {
       monitorConfig={monitorConfig}
       activeAlert={activeAlert}
       watchlistExpanded={watchlistExpanded}
-      trayBannerDismissed={trayBannerDismissed}
-      onDismissTrayBanner={() => setTrayBannerDismissed(true)}
-      onRetryTray={() => {
-        setTrayBannerDismissed(false);
-        void window.api.retryTray().then(setShell).catch(() => {});
-      }}
-      onQuitApp={() => void window.api.quitApp()}
+      desktopNotificationHint={desktopNotificationHint}
       onToggleWatchlistExpanded={() => setWatchlistExpanded((v) => !v)}
       onSetHudMode={(mode) => void window.api.setHudMode(mode)}
-      onSetAlwaysOnTop={(alwaysOnTop) => void window.api.setAlwaysOnTop(alwaysOnTop)}
       onSetMuted={(muted) => void window.api.setMuted(muted)}
       onOpenDetail={(options) => void window.api.openDetail(options)}
-      onHideHud={() => void window.api.hideHud()}
       onSetHudOpacity={(opacity) => void window.api.setHudOpacity(opacity)}
       onRefreshMarketNow={() => void window.api.refreshMarketNow()}
       onSimulate={(direction) =>
