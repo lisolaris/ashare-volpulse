@@ -189,6 +189,7 @@ function renderHud(overrides?: Partial<HudContentProps>): string {
     monitorConfig: null,
     activeAlert: null,
     watchlistExpanded: true,
+    resolvedTheme: 'dark',
     onToggleWatchlistExpanded: vi.fn(),
     onSetHudMode: vi.fn(),
     onSetMuted: vi.fn(),
@@ -196,6 +197,7 @@ function renderHud(overrides?: Partial<HudContentProps>): string {
     onSetHudOpacity: vi.fn(),
     onRefreshMarketNow: vi.fn(),
     onSimulate: vi.fn(),
+    onToggleTheme: vi.fn(),
     ...overrides,
   };
   return renderToStaticMarkup(createElement(HudContent, props));

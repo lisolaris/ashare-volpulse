@@ -5,7 +5,8 @@ import {
   type EnergyChartDataset,
 } from '../../../shared/chartData';
 import { isExchangeFundSymbol } from '../../../shared/constants';
-import { formatSignedPct, formatTurnover, getSignedToneColor } from '../utils/format';
+import { formatSignedPct, formatTurnover } from '../utils/format';
+import { DARK_CHART_PALETTE, type ChartPalette } from '../theme/chartPalette';
 
 export interface AxisUnitScale {
   divisor: number;
@@ -52,10 +53,18 @@ export function formatAxisNumber(val: number, unit: string): string {
  * - 单 ECharts 实例双 Grid，axisPointer 严格同步联动，左右留白恒定对齐（防止无价格曲线时裁切下表右轴）
  * - 上图累计成交额与下图 1 分钟增量各自独立选择金额单位（亿 / 万 / 元），杜绝中小盘个股下表刻度全显示 0.0亿
  * - 复用实例增量 setOption，3 秒高频刷新无闪烁、无内存泄漏
+ * - palette 缺省为暗色调色板（历史默认视觉），白天模式由调用方传入浅色调色板
  */
-export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCoreOption {
+export function buildEnergyChartOption(
+  dataset: EnergyChartDataset,
+  palette: ChartPalette = DARK_CHART_PALETTE
+): EChartsCoreOption {
   const cumScale = pickTurnoverAxisUnit(dataset.todayCum, dataset.prevCum);
   const barScale = pickTurnoverAxisUnit(dataset.todayBar, dataset.prevBar);
+
+  /** tooltip 内涨跌语义色（红涨绿跌，随主题取浅底加深处方） */
+  const signedToneColor = (value: number): string =>
+    value > 0 ? palette.upAlert : value < 0 ? palette.downAlert : palette.textPrimary;
 
   const scaleCum = (v: number | null): number | null => (v === null ? null : v / cumScale.divisor);
   const scaleBar = (v: number | null): number | null => (v === null ? null : v / barScale.divisor);
@@ -90,7 +99,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
     auctionMarkData.push({
       name: '09:25竞价',
       coord: [0, auctionTodayScaled],
-      itemStyle: { color: '#f85149' },
+      itemStyle: { color: palette.upSolid },
       label: { show: true, position: 'top', offset: [24, -4] },
     });
   }
@@ -98,7 +107,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
     auctionMarkData.push({
       name: '昨竞价',
       coord: [0, auctionPrevScaled],
-      itemStyle: { color: '#8b949e' },
+      itemStyle: { color: palette.prevAuction },
       label: { show: false },
     });
   }
@@ -132,7 +141,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
       itemWidth: 12,
       itemHeight: 8,
       itemGap: 12,
-      textStyle: { color: '#8b949e', fontSize: 11 },
+      textStyle: { color: palette.textSecondary, fontSize: 11 },
       data: [
         '今日累计',
         '昨日累计',
@@ -146,13 +155,13 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
       trigger: 'axis',
       axisPointer: {
         type: 'cross',
-        lineStyle: { color: 'rgba(139, 148, 158, 0.5)', width: 1, type: 'dashed' },
-        crossStyle: { color: 'rgba(139, 148, 158, 0.45)' },
-        label: { backgroundColor: '#1f2937', color: '#e6edf3', fontSize: 10 },
+        lineStyle: { color: palette.axisPointerLine, width: 1, type: 'dashed' },
+        crossStyle: { color: palette.axisPointerCross },
+        label: { backgroundColor: palette.tooltipLabelBg, color: palette.tooltipLabelText, fontSize: 10 },
       },
-      backgroundColor: 'rgba(13, 17, 23, 0.96)',
-      borderColor: 'rgba(139, 148, 158, 0.35)',
-      textStyle: { color: '#e6edf3', fontSize: 11 },
+      backgroundColor: palette.tooltipBg,
+      borderColor: palette.tooltipBorder,
+      textStyle: { color: palette.tooltipText, fontSize: 11 },
       formatter: (rawParams: unknown) => {
         const list = Array.isArray(rawParams) ? rawParams : [];
         if (list.length === 0) return '';
@@ -180,7 +189,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         lines.push(`<div>今日累计：<b>${formatTurnover(tCum)}</b></div>`);
         lines.push(`<div>昨日同期：${formatTurnover(pCum)}</div>`);
         if (diff !== null && pct !== null) {
-          const color = getSignedToneColor(pct);
+          const color = signedToneColor(pct);
           const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
           lines.push(
             `<div>累计同比：<span style="color:${color};font-weight:600;">${formatSignedPct(pct, 1)} (${sign}${formatTurnover(Math.abs(diff))})</span></div>`
@@ -192,17 +201,17 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         }
         if (slotIndex > 0) {
           lines.push(
-            `<div style="margin-top:3px;border-top:1px solid rgba(139,148,158,0.2);padding-top:3px;">1m 增量：今 ${formatTurnover(tBar)} / 昨 ${formatTurnover(pBar)}</div>`
+            `<div style="margin-top:3px;border-top:1px solid ${palette.tooltipDivider};padding-top:3px;">1m 增量：今 ${formatTurnover(tBar)} / 昨 ${formatTurnover(pBar)}</div>`
           );
           if (marginalDevVal !== null) {
-            const mc = getSignedToneColor(marginalDevVal);
+            const mc = signedToneColor(marginalDevVal);
             const mult = 1 + marginalDevVal / 100;
             lines.push(
               `<div>滚动 ${dataset.slopeWindow}m 边际量比：<span style="color:${mc};font-weight:600;">${formatSignedPct(marginalDevVal, 1)} (${mult.toFixed(2)}x)</span></div>`
             );
           }
           if (slopeVal !== null) {
-            const sc = getSignedToneColor(slopeVal);
+            const sc = signedToneColor(slopeVal);
             lines.push(
               `<div>边际趋势斜率：<span style="color:${sc};font-weight:600;">${formatSignedPct(slopeVal, 2)}/分</span></div>`
             );
@@ -210,7 +219,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         }
         const markersHere = dataset.alertMarkers.filter((m) => m.slotIndex === slotIndex);
         for (const m of markersHere) {
-          const mc = m.direction === 'SURGE' ? '#ff7b72' : '#56d364';
+          const mc = m.direction === 'SURGE' ? palette.upAlert : palette.downAlert;
           const tag = m.isReplay ? '[回放] ' : m.isSimulated ? '[模拟测试] ' : '';
           lines.push(
             `<div style="color:${mc};margin-top:3px;">● ${tag}${m.direction === 'SURGE' ? '快速放量' : '快速缩量'} (${m.windowMultiple.toFixed(2)}x)</div>`
@@ -233,7 +242,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         gridIndex: 0,
         data: dataset.xLabels,
         boundaryGap: false,
-        axisLine: { lineStyle: { color: 'rgba(139, 148, 158, 0.28)' } },
+        axisLine: { lineStyle: { color: palette.axisLine } },
         axisTick: { show: false },
         axisLabel: { show: false },
         splitLine: { show: false },
@@ -243,10 +252,10 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         gridIndex: 1,
         data: dataset.xLabels,
         boundaryGap: false,
-        axisLine: { lineStyle: { color: 'rgba(139, 148, 158, 0.28)' } },
+        axisLine: { lineStyle: { color: palette.axisLine } },
         axisTick: { show: false },
         axisLabel: {
-          color: '#8b949e',
+          color: palette.textSecondary,
           fontSize: 10,
           margin: 8,
           interval: 0,
@@ -268,15 +277,15 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         gridIndex: 0,
         name: `累计(${cumScale.unit})`,
         nameGap: 10,
-        nameTextStyle: { color: '#6e7681', fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
+        nameTextStyle: { color: palette.textMuted, fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
         splitNumber: 3,
         axisLabel: {
-          color: '#8b949e',
+          color: palette.textSecondary,
           fontSize: 10,
           margin: 8,
           formatter: (val: number) => formatAxisNumber(val, cumScale.unit),
         },
-        splitLine: { lineStyle: { color: 'rgba(139, 148, 158, 0.12)' } },
+        splitLine: { lineStyle: { color: palette.gridLine } },
       },
       {
         type: 'value',
@@ -284,11 +293,11 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         show: hasPrice,
         name: dataset.priceSeriesName,
         nameGap: 10,
-        nameTextStyle: { color: '#79c0ff', fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
+        nameTextStyle: { color: palette.priceText, fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
         scale: true,
         splitNumber: 3,
         axisLabel: {
-          color: '#79c0ff',
+          color: palette.priceText,
           fontSize: 10,
           margin: 8,
           formatter: (val: number) =>
@@ -301,25 +310,25 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         gridIndex: 1,
         name: `增量(${barScale.unit})`,
         nameGap: 10,
-        nameTextStyle: { color: '#6e7681', fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
+        nameTextStyle: { color: palette.textMuted, fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
         splitNumber: 2,
         axisLabel: {
-          color: '#8b949e',
+          color: palette.textSecondary,
           fontSize: 10,
           margin: 8,
           formatter: (val: number) => formatAxisNumber(val, barScale.unit),
         },
-        splitLine: { lineStyle: { color: 'rgba(139, 148, 158, 0.12)' } },
+        splitLine: { lineStyle: { color: palette.gridLine } },
       },
       {
         type: 'value',
         gridIndex: 1,
         name: `${dataset.slopeWindow}m量比(%)`,
         nameGap: 10,
-        nameTextStyle: { color: '#d2a8ff', fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
+        nameTextStyle: { color: palette.purpleText, fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
         splitNumber: 2,
         axisLabel: {
-          color: '#d2a8ff',
+          color: palette.purpleText,
           fontSize: 10,
           margin: 8,
           formatter: (val: number) => `${val > 0 ? '+' : ''}${Math.round(val)}%`,
@@ -353,8 +362,8 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
           const d0 = t0 - p0;
           const d1 = t1 - p1;
 
-          const fillExpand = 'rgba(248, 81, 73, 0.16)';
-          const fillShrink = 'rgba(46, 160, 67, 0.16)';
+          const fillExpand = palette.upFill;
+          const fillShrink = palette.downFill;
 
           if ((d0 >= 0 && d1 >= 0) || (d0 <= 0 && d1 <= 0)) {
             return {
@@ -408,8 +417,8 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         showSymbol: false,
         connectNulls: false,
         z: 3,
-        lineStyle: { color: '#ff7b72', width: 2 },
-        itemStyle: { color: '#ff7b72' },
+        lineStyle: { color: palette.upStrong, width: 2 },
+        itemStyle: { color: palette.upStrong },
         data: todayCumScaled,
         markPoint:
           auctionMarkData.length > 0
@@ -420,7 +429,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
                   show: true,
                   position: 'right',
                   fontSize: 9,
-                  color: '#e6edf3',
+                  color: palette.textPrimary,
                   formatter: (p: { name?: string }) => p.name ?? '',
                 },
                 data: auctionMarkData,
@@ -429,7 +438,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         markLine: {
           silent: true,
           symbol: ['none', 'none'],
-          lineStyle: { color: 'rgba(139, 148, 158, 0.35)', type: 'dashed', width: 1 },
+          lineStyle: { color: palette.markLine, type: 'dashed', width: 1 },
           label: { show: false },
           data: [{ xAxis: LUNCH_DIVIDER_SLOT }],
         },
@@ -443,8 +452,8 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         showSymbol: false,
         connectNulls: false,
         z: 2,
-        lineStyle: { color: '#8b949e', width: 1.5, type: 'dashed' },
-        itemStyle: { color: '#8b949e' },
+        lineStyle: { color: palette.textSecondary, width: 1.5, type: 'dashed' },
+        itemStyle: { color: palette.textSecondary },
         data: prevCumScaled,
       },
       // 右轴叠加分时价 / 点位曲线
@@ -458,8 +467,8 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
               showSymbol: false,
               connectNulls: false,
               z: 4,
-              lineStyle: { color: '#58a6ff', width: 1.3 },
-              itemStyle: { color: '#58a6ff' },
+              lineStyle: { color: palette.priceLine, width: 1.3 },
+              itemStyle: { color: palette.priceLine },
               data: dataset.priceSeries,
             },
           ]
@@ -473,7 +482,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         barGap: '-100%',
         barMaxWidth: 4,
         z: 1,
-        itemStyle: { color: 'rgba(139, 148, 158, 0.28)' },
+        itemStyle: { color: palette.prevBar },
         data: prevBarScaled,
       },
       // 下图：今日 1 分钟增量柱（高于昨同分钟用红，低于用绿；图例色固定红色保持红涨绿跌一致）
@@ -484,7 +493,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         yAxisIndex: 2,
         barMaxWidth: 4,
         z: 2,
-        itemStyle: { color: '#f85149' },
+        itemStyle: { color: palette.upSolid },
         data: todayBarScaled.map((val, idx) => {
           if (val === null) return null;
           const prevVal = prevBarScaled[idx];
@@ -492,14 +501,14 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
           return {
             value: val,
             itemStyle: {
-              color: isHigher ? 'rgba(248, 81, 73, 0.72)' : 'rgba(46, 160, 67, 0.72)',
+              color: isHigher ? palette.upBar : palette.downBar,
             },
           };
         }),
         markLine: {
           silent: true,
           symbol: ['none', 'none'],
-          lineStyle: { color: 'rgba(139, 148, 158, 0.35)', type: 'dashed', width: 1 },
+          lineStyle: { color: palette.markLine, type: 'dashed', width: 1 },
           label: { show: false },
           data: [{ xAxis: LUNCH_DIVIDER_SLOT }],
         },
@@ -513,13 +522,13 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         showSymbol: false,
         connectNulls: false,
         z: 4,
-        lineStyle: { color: '#d2a8ff', width: 1.6 },
-        itemStyle: { color: '#d2a8ff' },
+        lineStyle: { color: palette.purpleLine, width: 1.6 },
+        itemStyle: { color: palette.purpleLine },
         data: dataset.marginalDevSeries,
         markLine: {
           silent: true,
           symbol: ['none', 'none'],
-          lineStyle: { color: 'rgba(210, 168, 255, 0.3)', type: 'dotted', width: 1 },
+          lineStyle: { color: palette.purpleMark, type: 'dotted', width: 1 },
           label: { show: false },
           data: [{ yAxis: 0 }],
         },
@@ -533,7 +542,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         symbol: 'triangle',
         symbolSize: 10,
         z: 6,
-        itemStyle: { color: '#f85149', borderColor: '#ffffff', borderWidth: 1 },
+        itemStyle: { color: palette.upSolid, borderColor: palette.scatterBorder, borderWidth: 1 },
         data: surgeScatter,
       },
       // 异动散点：快速缩量（绿色下三角）
@@ -546,7 +555,7 @@ export function buildEnergyChartOption(dataset: EnergyChartDataset): EChartsCore
         symbolRotate: 180,
         symbolSize: 10,
         z: 6,
-        itemStyle: { color: '#2ea043', borderColor: '#ffffff', borderWidth: 1 },
+        itemStyle: { color: palette.downSolid, borderColor: palette.scatterBorder, borderWidth: 1 },
         data: shrinkScatter,
       },
     ],

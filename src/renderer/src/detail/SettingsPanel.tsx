@@ -9,6 +9,7 @@ import {
   type CoreIndexSymbol,
   type OptionalIndexSymbol,
 } from '../../../shared/constants';
+import { getThemeController, type ThemePreference } from '../theme/themePreference';
 import type {
   AlertMatchModeType,
   DatabaseRetentionStats,
@@ -88,6 +89,15 @@ export function SettingsPanel({
   const [healthResult, setHealthResult] = useState<ProviderHealthStatus | null>(null);
 
   const [retention, setRetention] = useState<DatabaseRetentionStats | null>(null);
+
+  // 配色主题偏好（localStorage 持久化，切换即应用；详情页与 HUD 共享同一控制器）
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() =>
+    getThemeController().getPreference()
+  );
+  const setThemePreference = (preference: ThemePreference): void => {
+    setThemePreferenceState(preference);
+    getThemeController().setPreference(preference);
+  };
 
   useEffect(() => {
     if (monitorConfig) {
@@ -618,15 +628,15 @@ export function SettingsPanel({
           </div>
 
           {keyFeedback && (
-            <div style={{ fontSize: '12px', color: '#79c0ff' }}>{keyFeedback}</div>
+            <div style={{ fontSize: '12px' }} className="tone-info-text">
+              {keyFeedback}
+            </div>
           )}
 
           {healthResult && (
             <div
-              style={{
-                fontSize: '12px',
-                color: healthResult.ok ? '#56d364' : '#ff7b72',
-              }}
+              style={{ fontSize: '12px' }}
+              className={healthResult.ok ? 'tone-down-text' : 'tone-up-text'}
             >
               {healthResult.ok
                 ? `✓ 连接测试成功（延迟 ${healthResult.latencyMs}ms）`
@@ -642,6 +652,38 @@ export function SettingsPanel({
           <span>HUD 展示与提示音</span>
         </h2>
         <div className="settings-grid">
+          <div className="setting-row">
+            <div>
+              <div>配色主题</div>
+              <div className="setting-desc">
+                白天（浅色）/ 黑夜（深色）/ 跟随系统；偏好保存在本浏览器，跨标签页共享
+              </div>
+            </div>
+            <div className="segmented-group">
+              <button
+                type="button"
+                className={`seg-btn ${themePreference === 'auto' ? 'active' : ''}`}
+                onClick={() => setThemePreference('auto')}
+              >
+                跟随系统
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${themePreference === 'light' ? 'active' : ''}`}
+                onClick={() => setThemePreference('light')}
+              >
+                白天
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${themePreference === 'dark' ? 'active' : ''}`}
+                onClick={() => setThemePreference('dark')}
+              >
+                黑夜
+              </button>
+            </div>
+          </div>
+
           <div className="setting-row">
             <div>
               <div>HUD 展示模式</div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, CustomChart, LineChart, ScatterChart } from 'echarts/charts';
 import {
@@ -12,6 +12,8 @@ import {
 import { CanvasRenderer } from 'echarts/renderers';
 import { buildEnergyChartDataset } from '../../../shared/chartData';
 import type { AlertEventRow, MarketDashboardState } from '../../../shared/types';
+import { getThemeController, type ResolvedTheme } from '../theme/themePreference';
+import { resolveChartPalette } from '../theme/chartPalette';
 import { buildEnergyChartOption } from './chartOption';
 
 // 按需注册所需图表与组件，显著缩减渲染层打包体积与启动开销
@@ -39,11 +41,21 @@ export interface EnergyDualChartProps {
 export function EnergyDualChart({ market, symbol, alerts, slopeWindow }: EnergyDualChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
+    getThemeController().getResolvedTheme()
+  );
 
   const dataset = useMemo(
     () => buildEnergyChartDataset({ market, symbol, alerts, slopeWindow }),
     [market, symbol, alerts, slopeWindow]
   );
+
+  // 订阅主题切换（白天 / 黑夜 / 跟随系统），切换后重建配色
+  useEffect(() => {
+    const controller = getThemeController();
+    setResolvedTheme(controller.getResolvedTheme());
+    return controller.subscribe(setResolvedTheme);
+  }, []);
 
   // 初始化单个 ECharts 实例并在卸载时销毁，避免高频更新产生实例泄漏
   useEffect(() => {
@@ -72,16 +84,17 @@ export function EnergyDualChart({ market, symbol, alerts, slopeWindow }: EnergyD
     };
   }, []);
 
-  // 增量更新 Option，无闪烁复用实例（同步渲染确保切页签/跳转个股 0ms 出图）
+  // 增量更新 Option，无闪烁复用实例（同步渲染确保切页签/跳转个股 0ms 出图）；
+  // 主题切换时全量替换配色（notMerge 保留数据引用，仅样式重算）
   useEffect(() => {
     const instance = chartRef.current;
     if (!instance || instance.isDisposed()) return;
-    const option = buildEnergyChartOption(dataset);
+    const option = buildEnergyChartOption(dataset, resolveChartPalette(resolvedTheme));
     instance.setOption(option, {
       notMerge: false,
       replaceMerge: ['series'],
     });
-  }, [dataset]);
+  }, [dataset, resolvedTheme]);
 
   return (
     <div className="chart-container-wrap">

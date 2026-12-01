@@ -21,6 +21,10 @@ import {
   type DesktopNotificationPermission,
 } from '../notifications/alertNotifications';
 import {
+  getThemeController,
+  type ResolvedTheme,
+} from '../theme/themePreference';
+import {
   formatClockTime,
   formatPhaseLabel,
   formatPrice,
@@ -51,6 +55,8 @@ export interface HudContentProps {
   monitorConfig: MonitorConfig | null;
   activeAlert: AlertDispatchPayload | null;
   watchlistExpanded: boolean;
+  /** 当前解析后的配色主题（白天/黑夜），驱动快捷切换按钮图标 */
+  resolvedTheme: ResolvedTheme;
   /** 浏览器桌面通知授权提示（permission === 'default' 时由容器传入，仅标准模式展示） */
   desktopNotificationHint?: ReactNode;
   onToggleWatchlistExpanded: () => void;
@@ -60,6 +66,7 @@ export interface HudContentProps {
   onSetHudOpacity: (opacity: number) => void;
   onRefreshMarketNow: () => void;
   onSimulate: (direction: AlertDirection) => void;
+  onToggleTheme: () => void;
 }
 
 export function HudContent({
@@ -68,6 +75,7 @@ export function HudContent({
   monitorConfig,
   activeAlert,
   watchlistExpanded,
+  resolvedTheme,
   desktopNotificationHint,
   onToggleWatchlistExpanded,
   onSetHudMode,
@@ -76,6 +84,7 @@ export function HudContent({
   onSetHudOpacity,
   onRefreshMarketNow,
   onSimulate,
+  onToggleTheme,
 }: HudContentProps) {
   const isMinimal = shell?.settings.hudMode === 'minimal';
   const total = market?.marketTotal ?? null;
@@ -501,6 +510,14 @@ export function HudContent({
               <button
                 type="button"
                 className="icon-btn"
+                title={resolvedTheme === 'light' ? '切换为黑夜配色' : '切换为白天配色'}
+                onClick={onToggleTheme}
+              >
+                {resolvedTheme === 'light' ? '夜' : '日'}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
                 onClick={onRefreshMarketNow}
               >
                 刷新
@@ -516,8 +533,7 @@ export function HudContent({
                 <>
                   <button
                     type="button"
-                    className="icon-btn"
-                    style={{ color: '#ff7b72' }}
+                    className="icon-btn tone-up-text"
                     title="开发测试：触发模拟急放告警（不伪装实盘）"
                     onClick={() => onSimulate('SURGE')}
                   >
@@ -525,8 +541,7 @@ export function HudContent({
                   </button>
                   <button
                     type="button"
-                    className="icon-btn"
-                    style={{ color: '#56d364' }}
+                    className="icon-btn tone-down-text"
                     title="开发测试：触发模拟急缩告警（不伪装实盘）"
                     onClick={() => onSimulate('SHRINK')}
                   >
@@ -550,13 +565,19 @@ export function HudView() {
   const [watchlistExpanded, setWatchlistExpanded] = useState<boolean>(true);
   const [notificationPermission, setNotificationPermission] =
     useState<DesktopNotificationPermission>('unsupported');
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
+    getThemeController().getResolvedTheme()
+  );
   const pulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Web 版挂载：音频解锁（autoplay 政策）+ 通知选主 + 权限状态查询
+  // Web 版挂载：音频解锁（autoplay 政策）+ 通知选主 + 权限状态查询 + 主题订阅
   useEffect(() => {
     setupAudioUnlock();
     setupAlertNotifications();
     setNotificationPermission(getDesktopNotificationPermission());
+    const controller = getThemeController();
+    setResolvedTheme(controller.getResolvedTheme());
+    return controller.subscribe(setResolvedTheme);
   }, []);
 
   useEffect(() => {
@@ -628,6 +649,7 @@ export function HudView() {
       monitorConfig={monitorConfig}
       activeAlert={activeAlert}
       watchlistExpanded={watchlistExpanded}
+      resolvedTheme={resolvedTheme}
       desktopNotificationHint={desktopNotificationHint}
       onToggleWatchlistExpanded={() => setWatchlistExpanded((v) => !v)}
       onSetHudMode={(mode) => void window.api.setHudMode(mode)}
@@ -638,6 +660,7 @@ export function HudView() {
       onSimulate={(direction) =>
         void window.api.simulateAlert(direction, MARKET_TOTAL_SYMBOL).catch(() => {})
       }
+      onToggleTheme={() => getThemeController().toggle()}
     />
   );
 }

@@ -5,6 +5,10 @@
 ## [Unreleased] — web 分支：纯 Web 形态改造
 
 ### Added（web 分支）
+- 新增配色主题（白天 / 黑夜 / 跟随系统）：
+  - 全量主题化渲染层 CSS（229 处 `var(--*)`，组件规则区零硬编码色）：暗色为默认，新增浅色调色板（浅底加深语义色，红涨绿跌语义保持不变），`documentElement[data-theme]` 切换。
+  - 偏好存浏览器 localStorage（跨标签页共享），默认跟随系统 `prefers-color-scheme` 并实时跟随变化；HUD 底栏新增「日/夜」快捷切换按钮，设置页新增三态选择；`?theme=light|dark|auto` URL 参数可临时覆盖（不持久化，便于调试与分享）。
+  - ECharts 图表配色参数化（`chartPalette.ts` 双主题调色板），主题切换实时重绘；tooltip、轴、网格、语义色全部随主题适配。
 - 项目形态改造：剥离 Electron 桌面外壳，改为「本地 HTTP 服务 + 浏览器访问」形态（本分支；Electron 桌面形态保留在 `main` 分支）：
   - 新增服务端业务装配核心 `src/main/appContext.ts`（数据目录参数化、`EventPorts` 推送抽象）与 45 个平台无关业务 handler 注册表 `src/main/rpcHandlers.ts`；行情调度、分时补齐、聚合口径、全天预测、告警与复盘回放等业务逻辑零改动复用。
   - 新增 HTTP 传输层 `src/server/*`（`node:http` 原生，零新增运行时依赖）：`POST /api/rpc/<channel>` 通用 RPC（强制 JSON Content-Type 防跨源写入）、SSE `/api/events?view=hud|detail` 双作用域推送（`replay:state-updated` 仅推详情视图、15s 心跳）、静态托管（路径穿越防御 + SPA fallback）；默认仅监听 `127.0.0.1:8642`，端口占用提示退出，SIGINT/SIGTERM 优雅停机。
