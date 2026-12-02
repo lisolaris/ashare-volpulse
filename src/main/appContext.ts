@@ -63,6 +63,8 @@ export interface AppContextOptions {
 }
 
 export interface AppContext {
+  /** 数据目录（SQLite / 凭据缓存所在；卸载清理时作为 userDataDir 清理目标） */
+  dataDir: string;
   database: AppDatabase;
   secretStore: SecretStore;
   settingsStore: ShellSettingsStore;
@@ -163,6 +165,8 @@ export async function createAppContext(options: AppContextOptions): Promise<AppC
       activeDetailSymbol: shellRuntime.activeDetailSymbol,
       activeDetailTab: shellRuntime.activeDetailTab,
       detailFocusSeq: shellRuntime.detailFocusSeq,
+      // Web 版无托盘触发源：seq 恒为 0，清理确认弹窗由设置页按钮直接驱动
+      cleanupPromptSeq: 0,
       isDev: allowSimulation,
     };
   }
@@ -325,6 +329,7 @@ export async function createAppContext(options: AppContextOptions): Promise<AppC
   });
 
   const ctx: AppContext = {
+    dataDir,
     database,
     secretStore,
     settingsStore,

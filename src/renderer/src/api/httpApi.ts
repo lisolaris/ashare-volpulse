@@ -10,6 +10,7 @@ import type {
   ReplayAvailableDateInfo,
   ReplayMonitorParams,
   ReplaySessionState,
+  UninstallCleanupResult,
 } from '@shared/types';
 
 /**
@@ -196,6 +197,10 @@ async function hideDetailAndNavigate(): Promise<DesktopShellState> {
 export function createHttpApi(): PreloadApi {
   return {
     getBootstrapState: () => rpc(IPC_CHANNELS.APP_GET_BOOTSTRAP_STATE, []),
+    getUninstallCleanupPreview: () =>
+      rpc(IPC_CHANNELS.APP_GET_UNINSTALL_CLEANUP_PREVIEW, []),
+    executeUninstallCleanup: () =>
+      rpc<UninstallCleanupResult>(IPC_CHANNELS.APP_EXECUTE_UNINSTALL_CLEANUP, []),
     getSecretStatus: () => rpc(IPC_CHANNELS.SECRET_GET_STATUS, []),
     saveSecretApiKey: (apiKey) => rpc(IPC_CHANNELS.SECRET_SAVE_KEY, [apiKey]),
     clearSecretApiKey: () => rpc(IPC_CHANNELS.SECRET_CLEAR_KEY, []),

@@ -27,6 +27,7 @@
   - **行情调度（`scheduler/`）**：盘中高频批量快照与分时补齐、自适应指数退避、主备切源恢复探测、盘后收盘集合竞价（`15:00:15` 与 `15:02:00`）终态校准，以及新落盘通知。
   - **独立复盘回放（`replay/`）**：`DayReplayEngine` 负责逐帧推演并支持命令行 `--replay`；`InteractiveReplayController` 一次性预计算 `09:25 → 15:00` 全天 241 帧快照，支持毫秒级确定性 `Seek`、倍速播放、临时参数试调与一键应用至实盘；与实盘轮询、实盘 `alert_events` 完全隔离。detail 视图全部关闭时自动暂停交互回放。
   - **告警派发（`alerts/`）**：落库 `alert_events` → SSE `alert:triggered` 广播；服务端原生通知通道为日志留痕，系统通知由浏览器端承接。
+  - **卸载清理（`cleanup/`，纯 Node，与上游同源）**：`buildUninstallCleanupPreview` / `executeUninstallCleanup` 两阶段清理（外部清理失败可回滚）；Web 版 `isPackaged` 恒为 false——绝不清理服务运行目录，仅清理数据目录与平台残留，清理完成后服务进程自动退出。
 - **服务端传输层（`src/server/`）**：
   - `httpServer.ts`（路由）/ `rpcRegistry.ts`（RPC 分发与错误包装）/ `sseHub.ts`（SSE 连接管理与双作用域广播：broadcast 全量、`sendToView('detail')` 仅详情页）/ `staticFiles.ts`（生产态静态托管，含路径穿越防御与 SPA fallback）/ `index.ts`（入口：CLI/env 解析、数据目录、优雅停机、端口占用检测）。
 - **浏览器端（`src/renderer/`）**：
@@ -35,6 +36,16 @@
   - `detail/`：详情页，包含「分时能量」双图、`ReplayConsolePanel` 独立「复盘回放」控制台、「自选股」管理、「异动事件流」（已读/未读管理）与「设置」页。
   - `audio/`：Web Audio 急放/急缩区分短提示音 + autoplay 政策解锁（`audioUnlock.ts`）。
   - `notifications/`：浏览器 Notification 告警（Web Locks 多标签选主去重、用户点击授权）。
+=======
+  - **独立复盘回放（`replay/`）**：`DayReplayEngine` 负责逐帧推演并支持命令行 `--replay`；`InteractiveReplayController` 一次性预计算 `09:25 → 15:00` 全天 241 帧快照，支持毫秒级确定性 `Seek`、倍速播放、临时参数试调与一键应用至实盘；与实盘轮询、HUD、实盘 `alert_events` 及系统通知完全隔离。
+  - **桌面窗口与托盘（`windows/`、`tray/`、`alerts/`、`cleanup/`）**：双态悬浮窗管理（标准模式支持 `340×360`–`720×960` 自由缩放与防抖坐标持久化；极简模式锁定 `320×212`；Windows 下详情浮层打开时驻留任务栏、收起或老板键隐藏后不残留，HUD 保持不占任务栏）、系统托盘生命周期加固（`TaskbarCreated` 自动恢复与无托盘兜底）、全局老板键、多通道告警派发，以及跨平台应用内全量卸载清理。
+- **渲染进程（`src/renderer/`）**：
+  - `hud/`：暗色半透明紧凑 HUD（标准模式 / 极简模式），遵循 A 股红涨绿跌视觉规范。
+  - `detail/`：详情浮层窗口，包含「分时能量」双图、`ReplayConsolePanel` 独立「复盘回放」控制台、「自选股」管理、「异动事件流」（已读/未读管理）与「设置」页。
+  - `audio/`：基于 Web Audio 的急放/急缩区分短提示音（支持实盘静音与回放独立静音开关）。
+
+---
+>>>>>>> upstream/main
 
 ## 3. 大盘口径与核心算法
 
@@ -97,7 +108,7 @@
   1. 环境变量 `HITHINK_FINANCE_API_KEY`；
   2. 用户级 `credentials.env`：Linux/WSL2 `${XDG_CONFIG_HOME:-~/.config}/hithink-finance/credentials.env`、Windows `%APPDATA%\hithink-finance\credentials.env`、macOS `~/Library/Application Support/hithink-finance/credentials.env`；设置页保存即写入该文件（0600、原子替换、保留文件中其他内容，保存后即时重载权威交易日历）。
 - **本地留存**：使用 Node 内置 `node:sqlite` 滚动保留近 **30 个交易日** 数据，存放在数据目录（默认 `${XDG_DATA_HOME:-~/.local/share}/ashare-volpulse`，可用 `ASHARE_VOLUMPULSE_DATA_DIR` 覆盖）。
-
+- **应用内全量卸载清理（`src/main/cleanup/`，与上游桌面版同源的纯 Node 模块）**：设置页「卸载与全量清理」提供含实时路径清单、开发态警示与安全保留说明的二次确认弹窗（Web 版无托盘入口）。执行时先停止采集/回放并关闭 SQLite 连接，清理本地 SQLite 主库（含 `-wal` / `-shm`）与 `hithink-key.enc`，Windows 下校验快捷方式归属并精准删除本应用注册表残留（严禁误删其他 Electron 应用），再通过分离式后台命令在进程退出释放文件锁后清空数据目录；全程严禁触碰全局 `hithink-finance/credentials.env`，且 Web 版 `isPackaged` 恒为 false——**绝不清理服务运行目录（仓库/构建产物）**，清理完成后服务进程自动退出。
 ---
 
 ## 5. 目录结构
@@ -125,6 +136,7 @@ ashare-volpulse/                 # web 分支（纯 Web 形态）
 │   │   ├── scheduler/            # 自适应分层轮询与容错调度器
 │   │   ├── replay/               # 全天回放引擎（--replay）与独立回放控制器
 │   │   ├── storage/              # node:sqlite 持久层、配置/自选股服务、凭据文件读写
+│   │   ├── cleanup/              # 跨平台应用内全量卸载清理（纯 Node，与上游同源；Web 版仅清数据目录）
 │   │   └── alerts/               # 告警派发器（落库 + SSE 广播 + 平台通知注入点）
 │   ├── server/                   # HTTP 传输层（node:http 原生，零新增依赖）
 │   │   ├── index.ts              # 入口：CLI/env 解析、优雅停机、端口占用检测
@@ -135,8 +147,9 @@ ashare-volpulse/                 # web 分支（纯 Web 形态）
 │   └── renderer/                 # React + ECharts 浏览器端
 │       └── src/
 │           ├── api/httpApi.ts    # PreloadApi 契约的 fetch + SSE 实现
+│           ├── theme/            # 配色主题偏好与双主题图表调色板
 │           ├── hud/              # 紧凑 HUD 页（标准 / 极简）
-│           ├── detail/           # 详情页（双图、回放控制台、自选、事件流、设置）
+│           ├── detail/           # 详情页（双图、回放控制台、自选、事件流、设置、卸载清理）
 │           ├── audio/            # Web Audio 提示音 + autoplay 解锁
 │           └── notifications/    # 浏览器通知（Web Locks 选主去重）
 ├── tests/                        # Vitest 单元测试（core / providers / scheduler / storage / shell / replay / renderer / scripts）

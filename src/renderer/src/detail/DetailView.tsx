@@ -50,7 +50,9 @@ export function DetailView() {
   const [activeTab, setActiveTab] = useState<DetailTab>('chart');
   const [selectedSymbol, setSelectedSymbol] = useState<string>(MARKET_TOTAL_SYMBOL);
   const [replayLaunchRequest, setReplayLaunchRequest] = useState<ReplayLaunchRequest | null>(null);
+  const [pendingCleanupPromptSeq, setPendingCleanupPromptSeq] = useState<number>(0);
   const lastFocusSeqRef = useRef<number>(-1);
+  const lastCleanupPromptSeqRef = useRef<number>(0);
   const launchSeqRef = useRef<number>(0);
   const modalOpenRef = useRef<boolean>(false);
   const alertScopeRef = useRef<AlertHistoryScope>('today');
@@ -93,7 +95,7 @@ export function DetailView() {
   }, []);
 
   useEffect(() => {
-    if (activeTab !== 'watchlist' && modalOpenRef.current) {
+    if (activeTab !== 'watchlist' && activeTab !== 'settings' && modalOpenRef.current) {
       handleModalOpenChange(false);
     }
   }, [activeTab, handleModalOpenChange]);
@@ -110,6 +112,11 @@ export function DetailView() {
         lastFocusSeqRef.current = next.detailFocusSeq;
         setActiveTab(next.activeDetailTab);
         setSelectedSymbol(next.activeDetailSymbol);
+      }
+      if (next.cleanupPromptSeq > lastCleanupPromptSeqRef.current) {
+        lastCleanupPromptSeqRef.current = next.cleanupPromptSeq;
+        setActiveTab('settings');
+        setPendingCleanupPromptSeq(next.cleanupPromptSeq);
       }
     };
 
@@ -223,6 +230,10 @@ export function DetailView() {
 
   const handleLaunchRequestConsumed = useCallback((seq: number) => {
     setReplayLaunchRequest((prev) => (prev && prev.seq === seq ? null : prev));
+  }, []);
+
+  const handleCleanupPromptConsumed = useCallback((seq: number) => {
+    setPendingCleanupPromptSeq((prev) => (prev === seq ? 0 : prev));
   }, []);
 
   const handleMarkAlertRead = useCallback(
@@ -585,7 +596,10 @@ export function DetailView() {
             <SettingsPanel
               shell={shell}
               monitorConfig={monitorConfig}
+              cleanupPromptSeq={pendingCleanupPromptSeq}
+              onCleanupPromptConsumed={handleCleanupPromptConsumed}
               onMonitorConfigUpdated={(next) => setMonitorConfig(next)}
+              onModalOpenChange={handleModalOpenChange}
             />
           )}
         </main>

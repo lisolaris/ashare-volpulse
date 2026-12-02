@@ -1,3 +1,4 @@
+import os from 'node:os';
 import {
   MARKET_TOTAL_SYMBOL,
   type ReplaySpeedMultiplier,
@@ -14,10 +15,17 @@ import type {
   ReplayApplyParamsResult,
   ReplayMonitorParams,
   SecretStatus,
+  UninstallCleanupPreview,
+  UninstallCleanupResult,
   WatchlistAddInput,
   WatchlistUpdateInput,
 } from '../shared/types';
 import type { AppContext } from './appContext';
+import {
+  buildUninstallCleanupPreview,
+  executeUninstallCleanup,
+  type UninstallCleanupContext,
+} from './cleanup';
 import { removeCredentialsEnvKey, writeCredentialsEnvKey } from './storage/credentialsFile';
 import { resolveDefaultCredentialsEnvPath } from './storage/secretStore';
 
@@ -35,6 +43,41 @@ export type RpcHandler = (...args: never[]) => unknown | Promise<unknown>;
 export function createRpcHandlers(ctx: AppContext): Record<string, RpcHandler> {
   const credentialsEnvPath = resolveDefaultCredentialsEnvPath(process.platform, process.env);
 
+  // 卸载清理防重入状态（对齐上游 isCleanupInProgress 语义）
+  let cleanupInProgress = false;
+
+  /**
+   * Web 版清理上下文：
+   * - isPackaged 恒为 false：生产服务也运行在仓库 out/ 目录内，「运行目录清理」
+   *   绝不执行（等价上游开发态行为，仅清理数据目录与平台残留）
+   * - willQuit → 服务进程退出：数据已删除后服务无法继续提供，由 handler 延迟退出
+   */
+  const buildWebCleanupContext = (): UninstallCleanupContext => ({
+    platform: process.platform,
+    isPackaged: false,
+    userDataDir: ctx.dataDir,
+    execPath: process.execPath,
+    pid: process.pid,
+    homeDir: os.homedir(),
+    disableAutoLaunch: () => false,
+    beforeExternalCleanup: () => {
+      // 阶段 1：停止后台轮询/回放，避免清理期间再生数据或触发告警
+      ctx.scheduler?.stop();
+      ctx.replayEngine?.stop();
+      ctx.interactiveReplayController.pause();
+    },
+    onExternalCleanupAborted: () => {
+      // 阶段 1 失败回滚：恢复后台服务
+      if (ctx.scheduler) {
+        void ctx.scheduler.start().catch(() => {});
+      }
+    },
+    beforeDatabaseRemoval: () => {
+      // 阶段 2：关闭数据库连接后再删除数据目录
+      ctx.database.close();
+    },
+  });
+
   return {
     [IPC_CHANNELS.APP_GET_BOOTSTRAP_STATE]: async (): Promise<BootstrapState> => {
       return {
@@ -49,6 +92,41 @@ export function createRpcHandlers(ctx: AppContext): Record<string, RpcHandler> {
 
     [IPC_CHANNELS.DB_GET_RETENTION_STATS]: () => {
       return ctx.database.getRetentionStats();
+    },
+
+    [IPC_CHANNELS.APP_GET_UNINSTALL_CLEANUP_PREVIEW]: async (): Promise<UninstallCleanupPreview> => {
+      return buildUninstallCleanupPreview(buildWebCleanupContext());
+    },
+
+    [IPC_CHANNELS.APP_EXECUTE_UNINSTALL_CLEANUP]: async (): Promise<UninstallCleanupResult> => {
+      if (cleanupInProgress) {
+        return {
+          ok: false,
+          willQuit: false,
+          irreversible: false,
+          removedTargets: [],
+          scheduledDeferredUserDataCleanup: false,
+          errors: ['卸载清理正在执行中，请稍候。'],
+        };
+      }
+      cleanupInProgress = true;
+      let shouldQuit = false;
+      try {
+        const result = await executeUninstallCleanup(buildWebCleanupContext());
+        shouldQuit = result.willQuit;
+        if (result.willQuit) {
+          // Web 版「退出应用」：数据已清理，延迟退出服务进程让响应先送达浏览器
+          setTimeout(() => {
+            console.log('[server] Uninstall cleanup completed, shutting down.');
+            process.exit(0);
+          }, 300);
+        }
+        return result;
+      } finally {
+        if (!shouldQuit) {
+          cleanupInProgress = false;
+        }
+      }
     },
 
     [IPC_CHANNELS.SECRET_GET_STATUS]: async (): Promise<SecretStatus> => {

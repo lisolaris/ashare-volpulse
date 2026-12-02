@@ -20,6 +20,18 @@
 ### Removed / Changed（web 分支）
 - 移除 Electron 桌面专属能力：无边框透明悬浮窗与窗口置顶、系统托盘（含重建与兜底 UI）、全局老板键、开机自启、`safeStorage` 凭据加密、`electron-builder` 双端打包与 Release workflow；设置页对应控件同步精简。
 - 构建链从 `electron-vite` 三段式迁移为独立 `vite`（渲染端 `out/renderer` + 服务端 SSR bundle `out/server/index.cjs`）；运行时依赖仅 react/react-dom/echarts，devDependencies 不再包含 electron 系列。
+## [0.1.8] - 2026-12-01
+
+### Added
+- 新增跨平台（Windows / macOS）应用内「全量卸载清理」能力（无需安装器），提供详情浮层「设置 → 卸载与全量清理」与系统托盘右键「卸载清理…」双入口，统一进入含实时路径清单、开发态警示与安全保留说明的二次确认弹窗：
+  - **Windows**：校验归属并清理 Electron 45 通知激活器自动创建的开始菜单快捷方式、精准三重匹配删除本应用 `HKCU\Software\Classes\CLSID` 激活器与 `AppUserModelId` / 开机自启注册表残留（绝不误删其他 Electron 应用）、清理本地 SQLite（含 `-wal` / `-shm`）与加密 API Key，并在退出释放文件锁后自动清空 `%APPDATA%\ashare-volpulse\`。
+  - **macOS**：关闭登录自启、清理本地 SQLite 与加密 API Key，并在退出后自动清空 `~/Library/Application Support/ashare-volpulse/`。
+  - 严格保护程序本体目录及独立维护的全局同花顺凭据文件（`hithink-finance/credentials.env`），采用两阶段清理策略（外部清理失败可回滚且绝不误关库或强删运行中目录）。
+- 优化 Windows 下详情浮层（含分时能量、复盘回放、自选股、异动事件流、设置等全部页签）窗口行为：打开时在 Windows 任务栏驻留显示并支持最小化/还原与聚焦切换（随包解包 `icon.ico` 保障图标显示）；收起、按 `Esc` 或触发老板键后同步隐藏任务栏项，紧凑 HUD 仍保持不占任务栏。
+
+### Docs & Specs
+- 在 [README.md](README.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 中补充 Windows 下 Electron 45 原生通知激活器自动创建开始菜单快捷方式与 `HKCU` 注册表项的行为说明，以及双端彻底清理/卸载指引。
+- 新增轻量规范 [docs/specs/uninstall-cleanup-and-detail-taskbar.md](docs/specs/uninstall-cleanup-and-detail-taskbar.md) 并登记至 [docs/specs/README.md](docs/specs/README.md)。
 
 ## [0.1.7] - 2026-11-28
 
