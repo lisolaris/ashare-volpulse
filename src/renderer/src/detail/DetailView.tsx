@@ -326,7 +326,7 @@ export function DetailView() {
       <div className="detail-shell">
         <header className="detail-header drag-region">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <strong style={{ fontSize: '14px' }}>A 股实时能量看板</strong>
+            <strong style={{ fontSize: '16px' }}>A 股实时能量看板</strong>
             {replay ? (
               <span className="badge badge-warn">
                 回放 {replay.tradeDate} · {replay.currentTimeLabel} ({replay.stepIndex}/
@@ -437,13 +437,13 @@ export function DetailView() {
               <section className="panel-card compact-card">
                 <div className="detail-symbol-head">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '14px' }}>{displayName}</strong>
+                    <strong style={{ fontSize: '16px' }}>{displayName}</strong>
                     <span className="muted-mono">{selectedSymbol}</span>
                     {selectedSnapshot?.scope && (
                       <span className="scope-tag">{selectedSnapshot.scope}</span>
                     )}
                     {currentPrice !== null && (
-                      <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                      <span style={{ fontSize: '15px', fontWeight: 600 }}>
                         {formatPrice(currentPrice, selectedSymbol)}{' '}
                         <span className={getSignedToneClass(currentChangePct)}>
                           {formatSignedPct(currentChangePct, 2)}
@@ -503,7 +503,7 @@ export function DetailView() {
                   </div>
                   <div className="metric-item">
                     <div className="metric-label">预测全天 / 09:25 竞价</div>
-                    <div className="metric-value" style={{ fontSize: '14px' }}>
+                    <div className="metric-value" style={{ fontSize: '16px' }}>
                       {formatTurnover(metrics?.predictedFullDayTurnover)} /{' '}
                       <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
                         {formatTurnover(auctionTurnover)}

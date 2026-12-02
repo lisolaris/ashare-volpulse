@@ -141,7 +141,7 @@ export function buildEnergyChartOption(
       itemWidth: 12,
       itemHeight: 8,
       itemGap: 12,
-      textStyle: { color: palette.textSecondary, fontSize: 11 },
+      textStyle: { color: palette.textSecondary, fontSize: 12 },
       data: [
         '今日累计',
         '昨日累计',
@@ -157,11 +157,11 @@ export function buildEnergyChartOption(
         type: 'cross',
         lineStyle: { color: palette.axisPointerLine, width: 1, type: 'dashed' },
         crossStyle: { color: palette.axisPointerCross },
-        label: { backgroundColor: palette.tooltipLabelBg, color: palette.tooltipLabelText, fontSize: 10 },
+        label: { backgroundColor: palette.tooltipLabelBg, color: palette.tooltipLabelText, fontSize: 11 },
       },
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
-      textStyle: { color: palette.tooltipText, fontSize: 11 },
+      textStyle: { color: palette.tooltipText, fontSize: 12 },
       formatter: (rawParams: unknown) => {
         const list = Array.isArray(rawParams) ? rawParams : [];
         if (list.length === 0) return '';
@@ -256,7 +256,7 @@ export function buildEnergyChartOption(
         axisTick: { show: false },
         axisLabel: {
           color: palette.textSecondary,
-          fontSize: 10,
+          fontSize: 11,
           margin: 8,
           interval: 0,
           alignMinLabel: 'left',
@@ -277,11 +277,11 @@ export function buildEnergyChartOption(
         gridIndex: 0,
         name: `累计(${cumScale.unit})`,
         nameGap: 10,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
+        nameTextStyle: { color: palette.textMuted, fontSize: 11, align: 'right', padding: [0, 4, 0, 0] },
         splitNumber: 3,
         axisLabel: {
           color: palette.textSecondary,
-          fontSize: 10,
+          fontSize: 11,
           margin: 8,
           formatter: (val: number) => formatAxisNumber(val, cumScale.unit),
         },
@@ -293,12 +293,12 @@ export function buildEnergyChartOption(
         show: hasPrice,
         name: dataset.priceSeriesName,
         nameGap: 10,
-        nameTextStyle: { color: palette.priceText, fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
+        nameTextStyle: { color: palette.priceText, fontSize: 11, align: 'left', padding: [0, 0, 0, 4] },
         scale: true,
         splitNumber: 3,
         axisLabel: {
           color: palette.priceText,
-          fontSize: 10,
+          fontSize: 11,
           margin: 8,
           formatter: (val: number) =>
             val.toFixed(isExchangeFundSymbol(dataset.symbol) ? 3 : val >= 1000 ? 0 : 2),
@@ -310,11 +310,11 @@ export function buildEnergyChartOption(
         gridIndex: 1,
         name: `增量(${barScale.unit})`,
         nameGap: 10,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10, align: 'right', padding: [0, 4, 0, 0] },
+        nameTextStyle: { color: palette.textMuted, fontSize: 11, align: 'right', padding: [0, 4, 0, 0] },
         splitNumber: 2,
         axisLabel: {
           color: palette.textSecondary,
-          fontSize: 10,
+          fontSize: 11,
           margin: 8,
           formatter: (val: number) => formatAxisNumber(val, barScale.unit),
         },
@@ -325,11 +325,11 @@ export function buildEnergyChartOption(
         gridIndex: 1,
         name: `${dataset.slopeWindow}m量比(%)`,
         nameGap: 10,
-        nameTextStyle: { color: palette.purpleText, fontSize: 10, align: 'left', padding: [0, 0, 0, 4] },
+        nameTextStyle: { color: palette.purpleText, fontSize: 11, align: 'left', padding: [0, 0, 0, 4] },
         splitNumber: 2,
         axisLabel: {
           color: palette.purpleText,
-          fontSize: 10,
+          fontSize: 11,
           margin: 8,
           formatter: (val: number) => `${val > 0 ? '+' : ''}${Math.round(val)}%`,
         },
@@ -428,7 +428,7 @@ export function buildEnergyChartOption(
                 label: {
                   show: true,
                   position: 'right',
-                  fontSize: 9,
+                  fontSize: 10,
                   color: palette.textPrimary,
                   formatter: (p: { name?: string }) => p.name ?? '',
                 },

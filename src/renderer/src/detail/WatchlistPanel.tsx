@@ -301,7 +301,7 @@ export function WatchlistPanel({
       <section className="panel-card">
         <h2 className="panel-title">
           <span>搜索并添加自选股 / 场内 ETF（同花顺优先，公开源兜底）</span>
-          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 400 }}>
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)', fontWeight: 400 }}>
             支持 6 位代码或中文简称
           </span>
         </h2>
@@ -322,19 +322,19 @@ export function WatchlistPanel({
         </div>
 
         {errorMsg && (
-          <div className="tone-warn" style={{ marginTop: '8px', fontSize: '12px' }}>
+          <div className="tone-warn" style={{ marginTop: '8px', fontSize: '13.5px' }}>
             ⚠ {errorMsg}
           </div>
         )}
 
         {searching && (
-          <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+          <div style={{ marginTop: '8px', fontSize: '13.5px', color: 'var(--text-secondary)' }}>
             正在检索标的…
           </div>
         )}
 
         {!searching && !errorMsg && searchedKeyword === keyword.trim() && searchedKeyword && results.length === 0 && (
-          <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+          <div style={{ marginTop: '8px', fontSize: '13.5px', color: 'var(--text-secondary)' }}>
             未找到匹配的沪深股票、场内 ETF/LOF 或指数
           </div>
         )}
@@ -382,7 +382,7 @@ export function WatchlistPanel({
         </h2>
 
         {watchlistRows.length === 0 ? (
-          <div style={{ color: 'var(--text-secondary)', fontSize: '12px', padding: '12px 0' }}>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '13.5px', padding: '12px 0' }}>
             尚未添加自选股。添加后将在 HUD 中同步展示，并在下一轮轮询中自动补齐今/昨 1 分钟分时基线。
           </div>
         ) : (

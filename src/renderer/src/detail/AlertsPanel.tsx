@@ -168,7 +168,7 @@ export function AlertsPanel({
       )}
 
       {filtered.length === 0 ? (
-        <div style={{ color: 'var(--text-secondary)', fontSize: '12px', padding: '16px 0' }}>
+        <div style={{ color: 'var(--text-secondary)', fontSize: '13.5px', padding: '16px 0' }}>
           {readFilter === 'UNREAD' && alerts.length > 0
             ? '当前范围内没有未读异动记录。'
             : '暂无符合条件的异动告警记录。盘中触发快速放量或快速缩量时将自动记录并推送。'}

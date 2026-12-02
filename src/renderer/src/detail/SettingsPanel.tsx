@@ -103,7 +103,7 @@ export function UninstallCleanupConfirmModal({
       onClick={onCancel}
     >
       <div className="modal-card cleanup-modal-card" onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', color: '#ff7b72' }}>
+        <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', color: '#ff7b72' }}>
           确认全量清理并退出应用？
         </h3>
         <div className="setting-desc" style={{ marginBottom: '10px', lineHeight: 1.5 }}>
@@ -908,14 +908,14 @@ export function SettingsPanel({
           </div>
 
           {keyFeedback && (
-            <div style={{ fontSize: '12px' }} className="tone-info-text">
+            <div style={{ fontSize: '13.5px' }} className="tone-info-text">
               {keyFeedback}
             </div>
           )}
 
           {healthResult && (
             <div
-              style={{ fontSize: '12px' }}
+              style={{ fontSize: '13.5px' }}
               className={healthResult.ok ? 'tone-down-text' : 'tone-up-text'}
             >
               {healthResult.ok
@@ -1047,14 +1047,14 @@ export function SettingsPanel({
             </div>
             <div className="metric-item">
               <div className="metric-label">竞价快照 / 告警 / 自选</div>
-              <div className="metric-value" style={{ fontSize: '13px' }}>
+              <div className="metric-value" style={{ fontSize: '15px' }}>
                 {retention.auctionSnapshotsCount} / {retention.alertEventsCount} /{' '}
                 {retention.watchlistCount}
               </div>
             </div>
           </div>
         ) : (
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>正在读取统计…</div>
+          <div style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>正在读取统计…</div>
         )}
       </section>
 

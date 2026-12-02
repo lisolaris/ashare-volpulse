@@ -336,7 +336,7 @@ export function HudContent({
             </span>
             <span
               className={getSignedToneClass(total?.metrics?.cumRatioPct)}
-              style={{ fontSize: '12px', fontWeight: 600 }}
+              style={{ fontSize: '13.5px', fontWeight: 600 }}
             >
               {total?.metrics?.cumRatioPct !== null && total?.metrics?.cumRatioPct !== undefined
                 ? `${formatSignedPct(total.metrics.cumRatioPct, 1)} / ${formatSignedTurnover(total.metrics.cumDiff)}`

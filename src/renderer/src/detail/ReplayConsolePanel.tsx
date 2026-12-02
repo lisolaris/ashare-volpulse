@@ -407,11 +407,11 @@ export function ReplayConsoleContent({
         <section className="panel-card compact-card replay-params-card">
           <div className="replay-params-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: '12px' }}>回放独立告警参数</strong>
+              <strong style={{ fontSize: '13.5px' }}>回放独立告警参数</strong>
               <span className="badge badge-muted">
                 {replayState?.isCustomParams ? '当前使用回放临时参数（未改动实盘）' : '当前继承实盘配置'}
               </span>
-              {applyTip && <span className="tone-up" style={{ fontSize: '11px' }}>{applyTip}</span>}
+              {applyTip && <span className="tone-up" style={{ fontSize: '12.5px' }}>{applyTip}</span>}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <button
@@ -754,13 +754,13 @@ export function ReplayConsoleContent({
         <section className="panel-card compact-card">
           <div className="detail-symbol-head">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <strong style={{ fontSize: '14px' }}>{displayName}</strong>
+              <strong style={{ fontSize: '16px' }}>{displayName}</strong>
               <span className="muted-mono">{selectedSymbol}</span>
               {selectedSnapshot?.scope && (
                 <span className="scope-tag">{selectedSnapshot.scope}</span>
               )}
               {currentPrice !== null && (
-                <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                <span style={{ fontSize: '15px', fontWeight: 600 }}>
                   {formatPrice(currentPrice, selectedSymbol)}{' '}
                   <span className={getSignedToneClass(currentChangePct)}>
                     {formatSignedPct(currentChangePct, 2)}
@@ -809,7 +809,7 @@ export function ReplayConsoleContent({
             </div>
             <div className="metric-item">
               <div className="metric-label">预测全天 / 09:25 竞价</div>
-              <div className="metric-value" style={{ fontSize: '14px' }}>
+              <div className="metric-value" style={{ fontSize: '16px' }}>
                 {formatTurnover(metrics?.predictedFullDayTurnover)} /{' '}
                 <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>
                   {formatTurnover(auctionTurnover)}
